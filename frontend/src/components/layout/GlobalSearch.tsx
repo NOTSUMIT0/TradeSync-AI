@@ -1,0 +1,351 @@
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { Link } from "react-router-dom";
+import {
+  AlertOctagon,
+  ArrowRight,
+  CheckCheck,
+  FileSearch,
+  GitCompareArrows,
+  Search,
+  ShieldAlert,
+} from "lucide-react";
+import type { AppState } from "@/types";
+import { cn, formatDateTime, timeAgo } from "@/lib/utils";
+import { getExceptionViews, getTradeRows } from "@/lib/selectors";
+
+interface GlobalSearchProps {
+  state: AppState;
+  autoFocus?: boolean;
+  onNavigate?: () => void;
+  className?: string;
+}
+
+export function GlobalSearch({
+  state,
+  autoFocus = false,
+  onNavigate,
+  className,
+}: GlobalSearchProps) {
+  const [query, setQuery] = useState("");
+  const [open, setOpen] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  const trades = useMemo(() => getTradeRows(state), [state]);
+  const exceptions = useMemo(() => getExceptionViews(state), [state]);
+
+  const q = query.trim().toLowerCase();
+  const tradeResults = useMemo(() => {
+    if (q.length < 2) return [];
+    return trades
+      .filter(
+        (row) =>
+          row.internalTrade.tradeId.toLowerCase().includes(q) ||
+          row.internalTrade.instrument.name.toLowerCase().includes(q) ||
+          row.internalTrade.instrument.ticker.toLowerCase().includes(q) ||
+          row.internalTrade.counterparty.toLowerCase().includes(q) ||
+          row.confirmation?.confirmationRef.toLowerCase().includes(q),
+      )
+      .slice(0, 5);
+  }, [q, trades]);
+  const exceptionResults = useMemo(() => {
+    if (q.length < 2) return [];
+    return exceptions
+      .filter(
+        (exception) =>
+          exception.id.toLowerCase().includes(q) ||
+          (exception.internalTrade?.tradeId ?? "").toLowerCase().includes(q) ||
+          exception.tradeReference?.toLowerCase().includes(q) ||
+          exception.category.toLowerCase().includes(q) ||
+          (exception.internalTrade?.counterparty ?? "")
+            .toLowerCase()
+            .includes(q) ||
+          exception.counterpartyName.toLowerCase().includes(q),
+      )
+      .slice(0, 4);
+  }, [exceptions, q]);
+
+  useEffect(() => {
+    if (!open) return;
+    const handleClick = (event: MouseEvent) => {
+      if (!containerRef.current?.contains(event.target as Node)) {
+        setOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClick);
+    return () => document.removeEventListener("mousedown", handleClick);
+  }, [open]);
+
+  useEffect(() => {
+    const handler = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      const typing =
+        target?.tagName === "INPUT" ||
+        target?.tagName === "TEXTAREA" ||
+        target?.tagName === "SELECT";
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        inputRef.current?.focus();
+        setOpen(true);
+      }
+      if (event.key === "/" && !typing) {
+        event.preventDefault();
+        inputRef.current?.focus();
+        setOpen(true);
+      }
+    };
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  }, []);
+
+  const navigate = () => {
+    setQuery("");
+    setOpen(false);
+    onNavigate?.();
+  };
+
+  const showResults = open && q.length >= 2;
+  const noResults =
+    showResults && tradeResults.length === 0 && exceptionResults.length === 0;
+
+  return (
+    <div ref={containerRef} className={cn("relative", className)}>
+      <div className="relative">
+        <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
+        <input
+          ref={inputRef}
+          value={query}
+          autoFocus={autoFocus}
+          onChange={(event) => {
+            setQuery(event.target.value);
+            setOpen(true);
+          }}
+          onFocus={() => setOpen(true)}
+          onKeyDown={(event) => {
+            if (event.key === "Escape") {
+              setOpen(false);
+              inputRef.current?.blur();
+            }
+          }}
+          placeholder="Search trades, exceptions, counterparties…"
+          aria-label="Global search"
+          className="h-9 w-full rounded-lg border border-white/[0.07] bg-ink-950/60 pl-9 pr-12 text-xs text-slate-200 outline-none transition placeholder:text-slate-600 focus:border-accent-500/40 focus:bg-ink-950 focus:ring-2 focus:ring-accent-500/10"
+        />
+        <kbd className="pointer-events-none absolute right-2.5 top-1/2 hidden -translate-y-1/2 rounded border border-white/[0.08] bg-white/[0.03] px-1.5 py-0.5 font-sans text-[9px] text-slate-500 sm:block">
+          ⌘K
+        </kbd>
+      </div>
+
+      {open ? (
+        <div className="absolute left-0 top-[calc(100%+8px)] z-50 w-full min-w-[340px] overflow-hidden rounded-xl border border-white/[0.08] bg-ink-850 shadow-popover animate-fade-up">
+          {!showResults ? (
+            <div className="p-2">
+              <p className="px-2 py-1.5 text-[9px] font-semibold uppercase tracking-[0.14em] text-slate-600">
+                Quick access
+              </p>
+              {[
+                { to: "/", label: "Operations overview", icon: ArrowRight },
+                {
+                  to: "/exceptions",
+                  label: "Exception queue",
+                  icon: ShieldAlert,
+                },
+                {
+                  to: "/documents",
+                  label: "Document intelligence",
+                  icon: FileSearch,
+                },
+              ].map((item) => (
+                <Link
+                  key={item.to}
+                  to={item.to}
+                  onClick={navigate}
+                  className="flex items-center gap-2.5 rounded-md px-2 py-2 text-xs text-slate-300 transition hover:bg-white/[0.05] hover:text-white"
+                >
+                  <item.icon className="h-3.5 w-3.5 text-slate-500" />
+                  {item.label}
+                  <ArrowRight className="ml-auto h-3 w-3 text-slate-600" />
+                </Link>
+              ))}
+            </div>
+          ) : noResults ? (
+            <div className="px-4 py-8 text-center text-xs text-slate-500">
+              No results for “{query}”.
+              <p className="mt-1 text-[11px] text-slate-600">
+                Try a trade ID, counterparty, instrument or exception ID.
+              </p>
+            </div>
+          ) : (
+            <div className="max-h-[420px] overflow-y-auto p-2">
+              {tradeResults.length > 0 ? (
+                <>
+                  <p className="px-2 py-1.5 text-[9px] font-semibold uppercase tracking-[0.14em] text-slate-600">
+                    Trades
+                  </p>
+                  {tradeResults.map((row) => (
+                    <Link
+                      key={row.internalTrade.id}
+                      to={`/trades/${row.internalTrade.id}`}
+                      onClick={navigate}
+                      className="flex items-center gap-2.5 rounded-md px-2 py-2 transition hover:bg-white/[0.05]"
+                    >
+                      <GitCompareArrows className="h-3.5 w-3.5 text-accent-400/80" />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-xs font-medium text-slate-200">
+                          {row.internalTrade.tradeId}
+                          <span className="ml-2 text-[11px] font-normal text-slate-500">
+                            {row.internalTrade.instrument.ticker}
+                          </span>
+                        </p>
+                        <p className="truncate text-[10px] text-slate-500">
+                          {row.internalTrade.counterparty} ·{" "}
+                          {row.internalTrade.instrument.name}
+                        </p>
+                      </div>
+                      <span className="font-mono text-[10px] text-slate-600">
+                        {row.confirmation?.confirmationRef ?? "No conf."}
+                      </span>
+                    </Link>
+                  ))}
+                </>
+              ) : null}
+              {exceptionResults.length > 0 ? (
+                <>
+                  <p className="mt-1 px-2 py-1.5 text-[9px] font-semibold uppercase tracking-[0.14em] text-slate-600">
+                    Exceptions
+                  </p>
+                  {exceptionResults.map((exception) => (
+                    <Link
+                      key={exception.id}
+                      to={`/exceptions/${exception.id}`}
+                      onClick={navigate}
+                      className="flex items-center gap-2.5 rounded-md px-2 py-2 transition hover:bg-white/[0.05]"
+                    >
+                      <AlertOctagon className="h-3.5 w-3.5 text-critical-400/80" />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-xs font-medium text-slate-200">
+                          {exception.id}
+                          <span className="ml-2 text-[11px] font-normal text-slate-500">
+                            {exception.category}
+                          </span>
+                        </p>
+                        <p className="truncate text-[10px] text-slate-500">
+                          {exception.tradeReference ?? "Unmatched confirmation"} ·{" "}
+                          {exception.counterpartyName}
+                        </p>
+                      </div>
+                      <span className="text-[10px] text-slate-500">
+                        {exception.status.replace("_", " ")}
+                      </span>
+                    </Link>
+                  ))}
+                </>
+              ) : null}
+            </div>
+          )}
+          <div className="flex items-center justify-between border-t border-white/[0.06] bg-ink-950/50 px-3 py-2 text-[10px] text-slate-600">
+            <span>
+              Search across {trades.length} trades and {exceptions.length}{" "}
+              exceptions
+            </span>
+            <span className="font-mono">ESC</span>
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+export function NotificationList({
+  state,
+  onRead,
+  onReadAll,
+  onNavigate,
+}: {
+  state: AppState;
+  onRead: (id: string) => void;
+  onReadAll: () => void;
+  onNavigate?: () => void;
+}) {
+  const unread = state.notifications.filter((item) => !item.read).length;
+  return (
+    <div className="w-[340px] max-w-[calc(100vw-2rem)]">
+      <div className="flex items-center justify-between px-2.5 py-1.5">
+        <div>
+          <p className="text-xs font-semibold text-slate-100">Notifications</p>
+          <p className="text-[10px] text-slate-500">
+            {unread} unread · operational alerts
+          </p>
+        </div>
+        {unread > 0 ? (
+          <button
+            onClick={onReadAll}
+            className="inline-flex items-center gap-1 rounded px-1.5 py-1 text-[10px] font-medium text-accent-300 transition hover:bg-white/[0.06]"
+          >
+            <CheckCheck className="h-3 w-3" /> Mark all read
+          </button>
+        ) : null}
+      </div>
+      <div className="max-h-[380px] overflow-y-auto py-1">
+        {state.notifications.slice(0, 8).map((item) => (
+          <Link
+            key={item.id}
+            to={item.link ?? "/"}
+            onClick={() => {
+              onRead(item.id);
+              onNavigate?.();
+            }}
+            className={cn(
+              "mx-1 flex gap-2.5 rounded-lg px-2.5 py-2.5 transition hover:bg-white/[0.05]",
+              !item.read && "bg-accent-500/[0.035]",
+            )}
+          >
+            <span
+              className={cn(
+                "mt-1 h-1.5 w-1.5 shrink-0 rounded-full",
+                item.type === "critical"
+                  ? "bg-critical-400"
+                  : item.type === "warning"
+                    ? "bg-caution-400"
+                    : item.type === "success"
+                      ? "bg-positive-400"
+                      : "bg-accent-400",
+              )}
+            />
+            <div className="min-w-0 flex-1">
+              <p className="text-[11px] font-medium leading-snug text-slate-200">
+                {item.title}
+              </p>
+              <p className="mt-0.5 line-clamp-2 text-[10px] leading-relaxed text-slate-500">
+                {item.description}
+              </p>
+              <p
+                className="mt-1 text-[9px] text-slate-600"
+                title={formatDateTime(item.createdAt)}
+              >
+                {timeAgo(item.createdAt)}
+              </p>
+            </div>
+            {!item.read ? (
+              <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-accent-400" />
+            ) : null}
+          </Link>
+        ))}
+      </div>
+      <div className="border-t border-white/[0.06] px-3 py-2">
+        <Link
+          to="/audit"
+          onClick={onNavigate}
+          className="flex items-center justify-between text-[10px] text-slate-500 transition hover:text-slate-300"
+        >
+          View full audit trail <ArrowRight className="h-3 w-3" />
+        </Link>
+      </div>
+    </div>
+  );
+}

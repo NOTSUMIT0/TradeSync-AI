@@ -4,8 +4,24 @@ version = "0.1.0"
 description = "Backend for TradeSync AI, an intelligent trade reconciliation and exception management platform."
 requires-python = ">=3.12,<3.13"
 dependencies = [
+    "alembic>=1.14",
+    "bcrypt>=4.2",
+    "email-validator>=2.2",
+    "extract-msg>=0.54",
     "fastapi>=0.165.0",
+    "openpyxl>=3.1",
+    "pdf2image>=1.17",
+    "pillow>=11.0",
+    "psycopg[binary]>=3.2",
     "pydantic-settings>=2.16.3",
+    "pyjwt>=2.10",
+    "pypdf>=5.0",
+    "pytesseract>=0.3.13",
+    "python-dateutil>=2.9",
+    "python-multipart>=0.0.20",
+    "rapidfuzz>=3.12",
+    "spacy>=3.8",
+    "sqlalchemy>=2.0",
     "uvicorn[standard]>=0.55.0",
 ]
 
@@ -24,6 +40,17 @@ select = [
     "B",
     "UP",
 ]
+
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = [
+    "fastapi.Depends",
+    "fastapi.File",
+    "fastapi.Form",
+    "fastapi.Query",
+]
+
+[tool.ruff.lint.per-file-ignores]
+"alembic/versions/*" = ["E501", "I001", "UP007", "UP035"]
 
 [tool.ruff.format]
 quote-style = "double"
