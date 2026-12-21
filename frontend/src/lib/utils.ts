@@ -14,8 +14,18 @@ export const FX_TO_USD: Record<Currency, number> = {
   CHF: 1.13,
 };
 
+export function setFxRates(rates: Record<string, string | number>): void {
+  Object.entries(rates).forEach(([currency, rate]) => {
+    const value = Number(rate);
+    if (Number.isFinite(value) && value > 0) {
+      FX_TO_USD[currency.toUpperCase()] = value;
+    }
+  });
+}
+
 export function toUsd(value: number, currency: Currency): number {
-  return value * FX_TO_USD[currency];
+  const rate = FX_TO_USD[currency.toUpperCase()] ?? 1;
+  return value * rate;
 }
 
 export function formatMoney(
@@ -172,4 +182,22 @@ export function downloadCsv(
   anchor.download = filename;
   anchor.click();
   URL.revokeObjectURL(url);
+}
+
+export function toNumber(value: unknown, fallback = 0): number {
+  if (value === null || value === undefined || value === "") return fallback;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : fallback;
+}
+
+export function todayIso(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
+export function formatFieldValue(value: unknown): string {
+  if (value === null || value === undefined || value === "") return "Not extracted";
+  if (typeof value === "number") return String(value);
+  if (typeof value === "boolean") return value ? "Yes" : "No";
+  if (typeof value === "object") return JSON.stringify(value);
+  return String(value);
 }

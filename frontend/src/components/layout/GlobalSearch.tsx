@@ -59,9 +59,13 @@ export function GlobalSearch({
       .filter(
         (exception) =>
           exception.id.toLowerCase().includes(q) ||
-          exception.internalTrade.tradeId.toLowerCase().includes(q) ||
+          (exception.internalTrade?.tradeId ?? "").toLowerCase().includes(q) ||
+          exception.tradeReference?.toLowerCase().includes(q) ||
           exception.category.toLowerCase().includes(q) ||
-          exception.internalTrade.counterparty.toLowerCase().includes(q),
+          (exception.internalTrade?.counterparty ?? "")
+            .toLowerCase()
+            .includes(q) ||
+          exception.counterpartyName.toLowerCase().includes(q),
       )
       .slice(0, 4);
   }, [exceptions, q]);
@@ -231,8 +235,8 @@ export function GlobalSearch({
                           </span>
                         </p>
                         <p className="truncate text-[10px] text-slate-500">
-                          {exception.internalTrade.tradeId} ·{" "}
-                          {exception.internalTrade.counterparty}
+                          {exception.tradeReference ?? "Unmatched confirmation"} ·{" "}
+                          {exception.counterpartyName}
                         </p>
                       </div>
                       <span className="text-[10px] text-slate-500">

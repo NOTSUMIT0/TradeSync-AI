@@ -35,6 +35,7 @@ import {
   getMatchRateTrend,
   getResolutionByCategory,
   getRiskDistribution,
+  getTradeRows,
   getVolumeSeries,
   getWeeklyVolume,
 } from "@/lib/selectors";
@@ -43,9 +44,7 @@ import {
   formatNumber,
   formatPercent,
   formatUsdCompact,
-  toUsd,
 } from "@/lib/utils";
-import { usePageReady } from "@/lib/usePageReady";
 import { PageHeader } from "@/components/common/PageHeader";
 import { KpiCard } from "@/components/dashboard/KpiCard";
 import {
@@ -54,7 +53,6 @@ import {
   ChartTooltip,
 } from "@/components/dashboard/ChartCard";
 import { Button } from "@/components/ui/button";
-import { Skeleton, KpiSkeleton } from "@/components/ui/skeleton";
 import { Tabs } from "@/components/ui/tabs";
 import { useToast } from "@/components/ui/toast";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
@@ -79,7 +77,6 @@ const RISK_COLORS: Record<string, string> = {
 export function AnalyticsPage() {
   const { state } = useApp();
   const { toast } = useToast();
-  const ready = usePageReady();
   const [period, setPeriod] = useState<"daily" | "weekly">("daily");
 
   const kpis = useMemo(() => getKpis(state), [state]);
@@ -109,14 +106,19 @@ export function AnalyticsPage() {
     [exceptionViews],
   );
 
+  const tradeRows = useMemo(() => getTradeRows(state), [state]);
+
   const totalNotional = useMemo(
+    () => tradeRows.reduce((total, row) => total + row.valueUsd, 0),
+    [tradeRows],
+  );
+
+  const matchedNotional = useMemo(
     () =>
-      state.internalTrades.reduce(
-        (total, trade) =>
-          total + toUsd(trade.quantity * trade.price, trade.currency),
-        0,
-      ),
-    [state.internalTrades],
+      tradeRows
+        .filter((row) => row.status === "matched")
+        .reduce((total, row) => total + row.valueUsd, 0),
+    [tradeRows],
   );
 
   const unresolved = state.exceptions.filter(
@@ -165,44 +167,23 @@ export function AnalyticsPage() {
     });
   };
 
-  if (!ready) {
-    return (
-      <div>
-        <div className="mb-6 space-y-2">
-          <Skeleton className="h-3 w-28" />
-          <Skeleton className="h-7 w-56" />
-          <Skeleton className="h-3 w-full max-w-xl" />
-        </div>
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6">
-          {Array.from({ length: 6 }).map((_, index) => (
-            <KpiSkeleton key={index} />
-          ))}
-        </div>
-        <div className="mt-4 grid gap-4 xl:grid-cols-3">
-          <Skeleton className="h-[340px] xl:col-span-2" />
-          <Skeleton className="h-[340px]" />
-        </div>
-      </div>
-    );
-  }
-
   return (
     <div>
       <PageHeader
         eyebrow="Operational intelligence"
         title="Analytics"
-        description="Performance analytics across reconciliation throughput, automated matching, exception resolution and financial risk. Metrics are calculated from the active demo dataset."
+        description="Performance analytics across reconciliation throughput, automated matching, exception resolution and financial risk. Metrics are calculated by the TradeSync API from current workspace data."
         meta={
           <div className="flex flex-wrap items-center gap-2 text-[10px] text-slate-500">
             <span className="rounded border border-white/[0.06] bg-white/[0.02] px-2 py-1">
               Last 14 days
             </span>
             <span className="rounded border border-white/[0.06] bg-white/[0.02] px-2 py-1">
-              {state.brokerConfirmations.length} confirmations ·{" "}
-              {state.internalTrades.length} internal trades
+              {state.extractedRecords.length} extracted records ·{" "}
+              {state.trades.length} internal trades
             </span>
             <span className="rounded border border-accent-500/20 bg-accent-500/[0.05] px-2 py-1 text-accent-300">
-              Synthetic dataset
+              Live API data
             </span>
           </div>
         }
@@ -225,7 +206,7 @@ export function AnalyticsPage() {
           value={formatPercent(kpis.matchRate)}
           icon={<Percent className="h-3.5 w-3.5" />}
           tone="positive"
-          sub={`${kpis.matched} of ${kpis.matched + totalExceptions} compared`}
+          sub={`${kpis.matched} of ${state.matchResults.length} match results`}
         />
         <KpiCard
           label="Avg. resolution time"
@@ -254,20 +235,7 @@ export function AnalyticsPage() {
         />
         <KpiCard
           label="Matched notional"
-          value={formatUsdCompact(
-            state.internalTrades
-              .filter((trade) =>
-                state.brokerConfirmations.some(
-                  (confirmation) =>
-                    confirmation.internalTradeId === trade.id,
-                ),
-              )
-              .reduce(
-                (total, trade) =>
-                  total + toUsd(trade.quantity * trade.price, trade.currency),
-                0,
-              ),
-          )}
+          value={formatUsdCompact(matchedNotional)}
           icon={<Wallet className="h-3.5 w-3.5" />}
           sub="confirmed against broker"
         />
@@ -746,8 +714,8 @@ export function AnalyticsPage() {
 
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[10px] text-slate-600">
         <p className="flex items-center gap-1.5">
-          <Gauge className="h-3 w-3" /> All analytics are derived from the active
-          in-memory and locally persisted demo dataset.
+          <Gauge className="h-3 w-3" /> Analytics are calculated by the backend
+          from documents, extracted records, match results and exceptions.
         </p>
         <span className={cn("font-mono", "text-slate-600")}>
           Generated {new Date().toLocaleTimeString("en-GB")}

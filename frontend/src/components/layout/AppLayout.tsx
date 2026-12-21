@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Outlet, useLocation } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
+import { AlertTriangle, Loader2, RefreshCw, X } from "lucide-react";
 import { useApp } from "@/store/AppStore";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { Topbar } from "@/components/layout/Topbar";
@@ -67,7 +68,36 @@ export function AppLayout() {
           onOpenSidebar={() => setMobileOpen(true)}
           onMarkNotificationRead={actions.markNotificationRead}
           onMarkAllRead={actions.markAllNotificationsRead}
+          onLogout={actions.logout}
         />
+        {state.error ? (
+          <div className="mx-auto flex w-full max-w-[1600px] flex-wrap items-center gap-3 border-b border-critical-500/20 bg-critical-500/[0.07] px-4 py-2.5 text-[11px] text-critical-200 sm:px-6 lg:px-8">
+            <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+            <span className="min-w-0 flex-1">
+              API error: {state.error}
+            </span>
+            <button
+              type="button"
+              onClick={() => void actions.refresh().catch(() => undefined)}
+              className="inline-flex items-center gap-1 rounded border border-critical-500/30 px-2 py-1 text-[10px] transition hover:bg-critical-500/10"
+            >
+              <RefreshCw className="h-3 w-3" /> Retry
+            </button>
+            <button
+              type="button"
+              onClick={actions.clearError}
+              aria-label="Dismiss API error"
+              className="rounded p-1 text-critical-300/70 transition hover:text-critical-100"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        ) : null}
+        {state.loading ? (
+          <div className="mx-auto flex w-full max-w-[1600px] items-center gap-2 border-b border-accent-500/10 bg-accent-500/[0.04] px-4 py-2 text-[10px] text-accent-200 sm:px-6 lg:px-8">
+            <Loader2 className="h-3 w-3 animate-spin" /> Syncing workspace with API…
+          </div>
+        ) : null}
         <main className="flex-1">
           <AnimatePresence mode="wait" initial={false}>
             <motion.div
@@ -84,11 +114,11 @@ export function AppLayout() {
         </main>
         <footer className="mx-auto flex w-full max-w-[1600px] flex-wrap items-center justify-between gap-2 border-t border-white/[0.04] px-4 py-4 text-[10px] text-slate-600 sm:px-6 lg:px-8">
           <span>
-            TradeSync AI · Proof of Concept · Synthetic financial data only
+            TradeSync AI · Post-trade operations workspace
           </span>
           <span className="flex items-center gap-2">
             <span className="h-1 w-1 rounded-full bg-positive-400" />
-            Demo environment · local persistence
+            API session · server-backed workspace
           </span>
         </footer>
       </div>

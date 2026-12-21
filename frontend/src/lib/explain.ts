@@ -1,11 +1,15 @@
-import type { MatchResult } from "@/types";
-import type { BrokerConfirmation, InternalTrade } from "@/types";
+import type {
+  BrokerConfirmation,
+  FieldComparison,
+  InternalTrade,
+  MatchResult,
+} from "@/types";
 import {
   daysUntil,
   formatDate,
   formatMoney,
-  formatNumber,
   formatPercent,
+  formatUsdCompact,
   toUsd,
 } from "@/lib/utils";
 
@@ -16,6 +20,7 @@ export interface AiExplanation {
 }
 
 function settlementPhrase(settlementDate: string): string {
+  if (!settlementDate) return "settlement timing is not yet available";
   const days = daysUntil(settlementDate);
   if (days < 0) return "the settlement date has already passed";
   if (days === 0) return "settlement is due today";
@@ -23,10 +28,14 @@ function settlementPhrase(settlementDate: string): string {
   return `settlement is due in ${days} days`;
 }
 
+function fieldLine(field: FieldComparison): string {
+  return `${field.field} (${field.status}${field.difference ? `: ${field.difference}` : ""})`;
+}
+
 export function buildExplanation(
   match: MatchResult,
-  internal: InternalTrade,
-  broker: BrokerConfirmation,
+  internal: InternalTrade | null,
+  broker: BrokerConfirmation | null,
   riskScore: number,
   riskLabel: string,
 ): AiExplanation {
@@ -34,7 +43,7 @@ export function buildExplanation(
     match.missingFields[0] ??
     match.discrepancies.find((field) =>
       [
-        "Instrument / Security",
+        "Instrument",
         "Counterparty",
         "Quantity",
         "Price",
@@ -44,19 +53,28 @@ export function buildExplanation(
     match.discrepancies[0];
 
   const field = primary?.field ?? "trade attributes";
-  const matchedCount = match.fields.filter((item) => item.status === "match").length;
-  const headline = `${field} variance detected on ${internal.tradeId}`;
+  const matchedCount = match.fields.filter(
+    (item) => item.status === "match",
+  ).length;
+  const tradeLabel = internal
+    ? internal.tradeId
+    : broker?.tradeId || "unmatched confirmation";
+  const headline = `${field} variance detected on ${tradeLabel}`;
 
   const sentences: string[] = [];
+  const sourceName =
+    broker?.document.fileName ?? broker?.confirmationRef ?? "Extracted record";
 
   sentences.push(
-    `The broker confirmation ${broker.confirmationRef} was compared against the internal book of record for ${internal.tradeId}. ${matchedCount} of ${match.fields.length} fields matched exactly, producing an automated match confidence of ${formatPercent(match.confidence, 0)}.`,
+    internal
+      ? `The broker confirmation ${sourceName} was compared against the internal book of record for ${internal.tradeId}. ${matchedCount} of ${match.fields.length} fields matched exactly, producing a match confidence of ${formatPercent(match.confidence, 0)}. Category: ${match.category}.`
+      : `The broker confirmation ${sourceName} could not be associated with an internal trade. The deterministic matching engine evaluated ${matchedCount} of ${match.fields.length} fields and classified the result as ${match.category}.`,
   );
 
   if (primary) {
-    if (primary.field === "Price") {
+    if (primary.field === "Price" && internal && broker) {
       const delta = broker.price - internal.price;
-      const pct = (delta / internal.price) * 100;
+      const pct = internal.price ? (delta / internal.price) * 100 : 0;
       sentences.push(
         `The confirmation reports a price of ${formatMoney(broker.price, broker.currency, {
           decimals: 4,
@@ -64,32 +82,28 @@ export function buildExplanation(
           decimals: 4,
         })}. The difference is ${formatMoney(Math.abs(delta), internal.currency, {
           decimals: 4,
-        })} per unit (${pct > 0 ? "+" : ""}${pct.toFixed(2)}%), which exceeds the configured price tolerance.`,
+        })} per unit (${pct > 0 ? "+" : ""}${pct.toFixed(2)}%), outside the configured tolerance.`,
       );
-    } else if (primary.field === "Quantity") {
+    } else if (primary.field === "Quantity" && internal && broker) {
       const delta = broker.quantity - internal.quantity;
       sentences.push(
-        `The confirmation reports ${formatNumber(broker.quantity)} units against an internal quantity of ${formatNumber(internal.quantity)}. The ${formatNumber(Math.abs(delta))}-unit variance is consistent with either a partial fill or an aggregation error and cannot be absorbed by the current quantity tolerance.`,
+        `The confirmation reports ${broker.quantity.toLocaleString()} units against an internal quantity of ${internal.quantity.toLocaleString()}. The difference of ${Math.abs(delta).toLocaleString()} units cannot be absorbed by the current quantity tolerance.`,
       );
-    } else if (primary.field === "Settlement Date") {
+    } else if (primary.field === "Settlement Date" && internal && broker) {
       sentences.push(
         `The broker reports a settlement date of ${formatDate(broker.settlementDate)} whereas the internal record expects ${formatDate(internal.settlementDate)}. This timing difference affects funding and fails the settlement-date tolerance check.`,
       );
-    } else if (primary.field === "Counterparty") {
+    } else if (primary.field === "Counterparty" && broker) {
       sentences.push(
-        `The executing counterparty on the confirmation is ${broker.counterparty}, while the internal trade is booked against ${internal.counterparty}. This may reflect a legal-entity or give-up mismatch and requires verification before settlement.`,
+        `The counterparty on the confirmation is ${broker.counterparty || "not extracted"}, while the internal trade is booked against ${internal?.counterparty ?? "no internal counterparty"}. Verify the legal entity or give-up arrangement before acting.`,
       );
-    } else if (primary.field === "Instrument / Security") {
+    } else if (primary.field === "Instrument" && broker) {
       sentences.push(
-        `The confirmation references ${broker.instrument.name} (${broker.instrument.ticker}) but the internal trade is for ${internal.instrument.name} (${internal.instrument.ticker}). The security identifiers do not reconcile, indicating a possible wrong-way confirmation or booking error.`,
-      );
-    } else if (primary.field === "Trade ID") {
-      sentences.push(
-        `The broker reference ${broker.tradeId} could not be associated with internal trade ${internal.tradeId}. The pairing was established from the confirmation payload, but the identifier itself does not reconcile.`,
+        `The confirmation references ${broker.instrument.name || "an unidentified instrument"} (${broker.instrument.ticker || "no ticker"}) while the internal trade is for ${internal?.instrument.name ?? "no matched trade"} (${internal?.instrument.ticker ?? "n/a"}). The security identifiers do not reconcile.`,
       );
     } else {
       sentences.push(
-        `The ${field.toLowerCase()} on the confirmation differs from the internal record and could not be reconciled within the configured tolerances.`,
+        `The ${field.toLowerCase()} on the confirmation differs from the internal record (${primary.internal === "Not extracted" ? "missing" : primary.internal} vs ${primary.broker}) and could not be reconciled within the configured tolerances.`,
       );
     }
   }
@@ -97,23 +111,30 @@ export function buildExplanation(
   if (match.missingFields.length > 0) {
     const missingLabels = match.missingFields.map((item) => item.field).join(", ");
     sentences.push(
-      `Extraction could not reliably populate ${missingLabels}. The confirmation should be re-requested or reprocessed before any financial correction is applied.`,
+      `Extraction could not reliably populate ${missingLabels}. The confirmation should be re-requested or reprocessed before any correction is applied.`,
     );
   }
 
-  const exposure = formatMoney(match.exposureUsd, "USD", { compact: true });
+  if (match.discrepancies.length > 1) {
+    sentences.push(
+      `Additional discrepancies: ${match.discrepancies.slice(1, 4).map(fieldLine).join("; ")}.`,
+    );
+  }
+
+  const settlementDate =
+    internal?.settlementDate ?? broker?.settlementDate ?? "";
   sentences.push(
-    `Estimated financial exposure from this variance is ${exposure}, and ${settlementPhrase(internal.settlementDate)}. The risk engine scored this exception ${riskScore}/100 (${riskLabel}), placing it in the current review queue.`,
+    `Estimated financial exposure from this variance is ${formatUsdCompact(match.exposureUsd)}. ${settlementPhrase(settlementDate).replace(/^./, (char) => char.toUpperCase())}. The backend risk engine scored this exception ${riskScore}/100 (${riskLabel}).`,
   );
 
   sentences.push(
-    "No trade record has been altered automatically. Any correction must be authorized by an operations reviewer and will be written to the append-only audit trail with the previous and new values.",
+    "No trade record has been altered automatically. Any correction must be authorized by an approver and is written to the append-only audit trail with the previous and new values.",
   );
 
   return {
     headline,
     paragraphs: sentences,
-    confidenceNote: `Model confidence reflects deterministic field matching (${matchedCount}/${match.fields.length} fields) plus document extraction confidence of ${broker.document.extractionConfidence}%.`,
+    confidenceNote: `Confidence reflects deterministic field matching (${matchedCount}/${match.fields.length} fields)${broker ? ` plus document extraction confidence of ${broker.document.extractionConfidence}%` : ""}. Engine result: ${match.category}.`,
   };
 }
 
@@ -143,7 +164,5 @@ export const RISK_COPY: Record<
 };
 
 export function exposureLabel(trade: InternalTrade): string {
-  return `${formatMoney(toUsd(trade.quantity * trade.price, trade.currency), "USD", {
-    compact: true,
-  })} notional`;
+  return `${formatUsdCompact(toUsd(trade.quantity * trade.price, trade.currency))} notional`;
 }

@@ -14,19 +14,15 @@ import {
   ChevronRight,
   Clock4,
   FileText,
-  Mail,
-  MailCheck,
   ShieldAlert,
   Sparkles,
   UserPlus,
   Wallet,
 } from "lucide-react";
-import type { ExceptionView } from "@/types";
+import type { ExceptionView, UserRead } from "@/types";
 import { useApp } from "@/store/AppStore";
 import { getExceptionById } from "@/lib/selectors";
-import {
-  RECOMMENDED_ACTIONS,
-} from "@/lib/matching";
+import { RECOMMENDED_ACTIONS } from "@/lib/matching";
 import { buildExplanation, RISK_COPY } from "@/lib/explain";
 import {
   cn,
@@ -38,7 +34,6 @@ import {
   formatUsdCompact,
   timeAgo,
 } from "@/lib/utils";
-import { usePageReady } from "@/lib/usePageReady";
 import { PageHeader } from "@/components/common/PageHeader";
 import { Button, buttonStyles } from "@/components/ui/button";
 import {
@@ -49,8 +44,8 @@ import {
 } from "@/components/ui/card";
 import { Dialog } from "@/components/ui/dialog";
 import { Label, Select, Textarea, FieldError } from "@/components/ui/input";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
+import { EmptyState } from "@/components/ui/empty-state";
 import { useToast } from "@/components/ui/toast";
 import {
   ExceptionStatusBadge,
@@ -59,7 +54,7 @@ import {
   RiskBadge,
 } from "@/components/common/badges";
 
-type ActionMode = "assign" | "verify" | "escalate" | "correct" | "resolve";
+type ActionMode = "assign" | "approve" | "correct" | "resolve";
 
 interface ActionFormValues {
   reviewer?: string;
@@ -69,34 +64,32 @@ interface ActionFormValues {
 
 const ACTION_COPY: Record<
   ActionMode,
-  { title: string; description: string; submit: string; variant: "primary" | "danger" | "outline" }
+  {
+    title: string;
+    description: string;
+    submit: string;
+    variant: "primary" | "danger" | "outline" | "secondary";
+  }
 > = {
   assign: {
     title: "Assign exception reviewer",
     description:
-      "Assign this exception to an operations reviewer. Assignment is recorded with the acting user and timestamp.",
+      "Assign this exception to an active operations reviewer. Assignment is recorded with the acting user and timestamp.",
     submit: "Assign reviewer",
     variant: "primary",
   },
-  verify: {
-    title: "Request broker verification",
+  approve: {
+    title: "Approve exception",
     description:
-      "Log a verification request against the broker confirmation. The exception remains open until a reviewer records an outcome.",
-    submit: "Send verification request",
-    variant: "outline",
-  },
-  escalate: {
-    title: "Escalate exception",
-    description:
-      "Raise this exception to the operations control desk. Escalation increases the risk score by four points and is fully audited.",
-    submit: "Escalate exception",
-    variant: "danger",
+      "Record four-eyes approval for this exception. An approved exception may then be resolved or corrected by a manager or administrator.",
+    submit: "Approve exception",
+    variant: "secondary",
   },
   correct: {
-    title: "Approve verified correction",
+    title: "Apply verified correction",
     description:
-      "Apply the verified broker values to the internal trade record for mismatched fields. Previous and new values are preserved in the audit trail.",
-    submit: "Approve correction",
+      "Apply the extracted broker values to the internal trade record and close the exception. Previous and new values are preserved in the audit trail. The exception must already be approved by a different approver when dual approval is enabled.",
+    submit: "Apply correction & resolve",
     variant: "primary",
   },
   resolve: {
@@ -108,11 +101,53 @@ const ACTION_COPY: Record<
   },
 };
 
+const ROLE_LABELS: Record<string, string> = {
+  admin: "admin",
+  ops_manager: "ops manager",
+  analyst: "analyst",
+  viewer: "viewer",
+};
+
+function isReviewerRole(role: string | undefined): boolean {
+  return role === "admin" || role === "ops_manager" || role === "analyst";
+}
+
+function isApproverRole(role: string | undefined): boolean {
+  return role === "admin" || role === "ops_manager";
+}
+
+function tradeLabel(exception: ExceptionView): string {
+  return (
+    exception.internalTrade?.tradeId ??
+    exception.tradeReference ??
+    exception.extractedRecord?.tradeReference ??
+    "Unmatched confirmation"
+  );
+}
+
+function counterpartyLabel(exception: ExceptionView): string {
+  return (
+    exception.internalTrade?.counterparty ??
+    exception.counterpartyName ??
+    exception.extractedRecord?.counterpartyName ??
+    "Unidentified counterparty"
+  );
+}
+
+function instrumentLabel(exception: ExceptionView): string {
+  if (exception.internalTrade) return exception.internalTrade.instrument.name;
+  const record = exception.extractedRecord;
+  if (!record) return "No linked internal trade";
+  return (
+    [record.instrumentName, record.instrumentTicker].filter(Boolean).join(" · ") ||
+    "No linked internal trade"
+  );
+}
+
 export function ExceptionDetailPage() {
   const { exceptionId } = useParams<{ exceptionId: string }>();
   const { state, actions } = useApp();
   const { toast } = useToast();
-  const ready = usePageReady(220);
   const [mode, setMode] = useState<ActionMode | null>(null);
   const [showAllFields, setShowAllFields] = useState(false);
 
@@ -121,19 +156,13 @@ export function ExceptionDetailPage() {
     [exceptionId, state],
   );
 
-  if (!ready) {
-    return (
-      <div className="space-y-4">
-        <Skeleton className="h-4 w-40" />
-        <Skeleton className="h-8 w-80" />
-        <Skeleton className="h-3 w-full max-w-xl" />
-        <div className="grid gap-4 xl:grid-cols-3">
-          <Skeleton className="h-96 xl:col-span-2" />
-          <Skeleton className="h-96" />
-        </div>
-      </div>
-    );
-  }
+  const reviewerUsers = useMemo(
+    () =>
+      state.users
+        .filter((user) => user.is_active && isReviewerRole(user.role))
+        .sort((a, b) => a.full_name.localeCompare(b.full_name)),
+    [state.users],
+  );
 
   if (!exception) {
     return (
@@ -141,7 +170,7 @@ export function ExceptionDetailPage() {
         <div className="text-center">
           <p className="text-sm font-medium text-slate-200">Exception not found</p>
           <p className="mt-1 text-xs text-slate-500">
-            The exception may have been cleared when the demo dataset was reset.
+            This exception is not present in the current workspace.
           </p>
           <Link
             to="/exceptions"
@@ -156,6 +185,7 @@ export function ExceptionDetailPage() {
 
   const trade = exception.internalTrade;
   const confirmation = exception.confirmation;
+  const extracted = exception.extractedRecord;
   const explanation = buildExplanation(
     exception.match,
     trade,
@@ -173,74 +203,103 @@ export function ExceptionDetailPage() {
           ? "Due tomorrow"
           : `Due in ${days} days`;
   const isResolved = exception.status === "resolved";
+  const isApproved = exception.approvalStatus === "approved";
   const visibleFields =
     exception.match.discrepancies.length > 0 && !showAllFields
       ? exception.match.discrepancies
       : exception.match.fields;
+
+  const currentRole = state.currentUser?.role;
+  const canReview = isReviewerRole(currentRole);
+  const canApprove = isApproverRole(currentRole);
+  const dualApproval = state.settings.workflow.requireDualApproval;
+  const correctionBlockedByDualApproval =
+    dualApproval &&
+    isApproved &&
+    exception.approvedById !== null &&
+    exception.approvedById === state.currentUser?.id;
+  const canCorrect = Boolean(
+    !isResolved &&
+      isApproved &&
+      canApprove &&
+      trade &&
+      !correctionBlockedByDualApproval,
+  );
+
   const tradeAudit = state.auditLogs
     .filter(
       (event) =>
-        event.tradeId === trade.tradeId ||
-        event.description.includes(exception.id) ||
-        event.description.includes(trade.tradeId),
+        event.entityId === exception.id ||
+        (trade && event.tradeUuid === trade.id) ||
+        (trade &&
+          (event.tradeId === trade.tradeId ||
+            event.description.includes(trade.tradeId))) ||
+        event.description.includes(exception.id),
     )
     .slice(0, 6);
 
-  const handleAction = (values: ActionFormValues) => {
+  const handleAction = async (values: ActionFormValues) => {
     if (!mode) return;
-    const actor = state.settings.profile.name;
-    switch (mode) {
-      case "assign":
-        actions.assignException(exception.id, values.reviewer ?? "", actor);
-        toast({
-          title: "Reviewer assigned",
-          description: `${values.reviewer} is now accountable for ${exception.id}.`,
-          type: "success",
-        });
-        break;
-      case "verify":
-        actions.requestBrokerVerification(exception.id, values.note, actor);
-        toast({
-          title: "Verification requested",
-          description: "The broker verification request has been recorded.",
-          type: "success",
-        });
-        break;
-      case "escalate":
-        actions.escalateException(exception.id, values.note, actor);
-        toast({
-          title: "Exception escalated",
-          description: `${exception.id} has been raised to the control desk.`,
-          type: "warning",
-        });
-        break;
-      case "correct":
-        actions.resolveException(exception.id, {
-          applyCorrection: true,
-          note: values.note,
-          actor,
-        });
-        toast({
-          title: "Correction approved",
-          description:
-            "Verified broker values were applied. The previous values remain in the audit trail.",
-          type: "success",
-        });
-        break;
-      case "resolve":
-        actions.resolveException(exception.id, {
-          applyCorrection: false,
-          note: values.note,
-          actor,
-        });
-        toast({
-          title: "Exception resolved",
-          description: `${exception.id} has been closed without changing the trade record.`,
-          type: "success",
-        });
-        break;
+    try {
+      switch (mode) {
+        case "assign":
+          await actions.assignException(
+            exception.id,
+            values.reviewer ?? "",
+            values.note,
+          );
+          toast({
+            title: "Reviewer assigned",
+            description: `${exception.id} was assigned and moved into review.`,
+            type: "success",
+          });
+          break;
+        case "approve":
+          await actions.approveException(exception.id, values.note);
+          toast({
+            title: "Exception approved",
+            description:
+              "Approval was recorded. A different approver must apply a correction when dual approval is enabled.",
+            type: "success",
+          });
+          break;
+        case "correct":
+          await actions.resolveException(exception.id, {
+            apply_correction: true,
+            resolution_note: values.note,
+            resolution_action: "Correction applied from extracted confirmation",
+          });
+          toast({
+            title: "Correction applied",
+            description:
+              "Extracted broker values were applied to the internal trade and the exception was resolved.",
+            type: "success",
+          });
+          break;
+        case "resolve":
+          await actions.resolveException(exception.id, {
+            apply_correction: false,
+            resolution_note: values.note,
+            resolution_action: "Resolved without trade modification",
+          });
+          toast({
+            title: "Exception resolved",
+            description: `${exception.id} has been closed without changing the trade record.`,
+            type: "success",
+          });
+          break;
+      }
+      setMode(null);
+    } catch (error) {
+      toast({
+        title: "Action failed",
+        description:
+          error instanceof Error
+            ? error.message
+            : "The server rejected the requested action.",
+        type: "error",
+      });
     }
-    setMode(null);
   };
 
   return (
@@ -256,7 +315,7 @@ export function ExceptionDetailPage() {
       <PageHeader
         eyebrow="Exception investigation"
         title={exception.id}
-        description={`${exception.category} on ${trade.tradeId} · ${trade.instrument.name} · ${trade.counterparty}`}
+        description={`${exception.category} on ${tradeLabel(exception)} · ${instrumentLabel(exception)} · ${counterpartyLabel(exception)}`}
         meta={
           <div className="flex flex-wrap items-center gap-2">
             <ExceptionStatusBadge status={exception.status} />
@@ -264,6 +323,9 @@ export function ExceptionDetailPage() {
             <RiskBadge level={exception.riskLevel} />
             <Badge variant="outline" className="font-mono text-[9px]">
               Risk {exception.riskScore}/100
+            </Badge>
+            <Badge variant={isApproved ? "success" : "warning"}>
+              {isApproved ? "Approved" : "Approval pending"}
             </Badge>
             {exception.assignedReviewer ? (
               <Badge variant="neutral">
@@ -279,12 +341,14 @@ export function ExceptionDetailPage() {
             <Link to="/exceptions" className={buttonStyles("secondary", "md")}>
               <ArrowLeft className="h-3.5 w-3.5" /> Queue
             </Link>
-            <Link
-              to={`/trades/${trade.id}`}
-              className={buttonStyles("primary", "md")}
-            >
-              Open trade <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
+            {trade ? (
+              <Link
+                to={`/trades/${trade.id}`}
+                className={buttonStyles("primary", "md")}
+              >
+                Open trade <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            ) : null}
           </>
         }
       />
@@ -305,7 +369,7 @@ export function ExceptionDetailPage() {
             </p>
           </div>
           <Badge variant="success">
-            {exception.assignedReviewer ?? state.settings.profile.name}
+            {exception.resolvedByName ?? exception.assignedReviewer ?? "Reviewer"}
           </Badge>
         </div>
       ) : null}
@@ -323,77 +387,92 @@ export function ExceptionDetailPage() {
                   tolerance
                 </p>
               </div>
-              <button
-                onClick={() => setShowAllFields((value) => !value)}
-                className="text-[10px] font-medium text-accent-300 transition hover:text-accent-200"
-              >
-                {showAllFields ? "Show discrepant fields" : "Show all fields"}
-              </button>
+              {exception.match.fields.length > 0 ? (
+                <button
+                  onClick={() => setShowAllFields((value) => !value)}
+                  className="text-[10px] font-medium text-accent-300 transition hover:text-accent-200"
+                >
+                  {showAllFields ? "Show discrepant fields" : "Show all fields"}
+                </button>
+              ) : null}
             </CardHeader>
-            <div className="scrollbar-thin overflow-x-auto">
-              <table className="w-full min-w-[640px] text-left">
-                <thead>
-                  <tr className="border-b border-white/[0.05] bg-white/[0.012] text-[9px] uppercase tracking-[0.12em] text-slate-600">
-                    <th className="px-5 py-2.5 font-semibold">Field</th>
-                    <th className="px-4 py-2.5 font-semibold">Internal / expected</th>
-                    <th className="px-4 py-2.5 font-semibold">Broker confirmed</th>
-                    <th className="px-4 py-2.5 font-semibold">Difference</th>
-                    <th className="px-5 py-2.5 text-right font-semibold">Result</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {visibleFields.map((field) => (
-                    <tr
-                      key={field.field}
-                      className={cn(
-                        "border-b border-white/[0.035]",
-                        field.status === "mismatch" && "bg-critical-500/[0.04]",
-                        field.status === "missing" && "bg-caution-500/[0.03]",
-                      )}
-                    >
-                      <td className="px-5 py-3 text-[11px] font-medium text-slate-300">
-                        {field.field}
-                      </td>
-                      <td className="px-4 py-3 font-mono text-[11px] tabular-nums text-slate-300">
-                        {field.internal}
-                      </td>
-                      <td
+            {visibleFields.length > 0 ? (
+              <div className="scrollbar-thin overflow-x-auto">
+                <table className="w-full min-w-[640px] text-left">
+                  <thead>
+                    <tr className="border-b border-white/[0.05] bg-white/[0.012] text-[9px] uppercase tracking-[0.12em] text-slate-600">
+                      <th className="px-5 py-2.5 font-semibold">Field</th>
+                      <th className="px-4 py-2.5 font-semibold">Internal / expected</th>
+                      <th className="px-4 py-2.5 font-semibold">Broker confirmed</th>
+                      <th className="px-4 py-2.5 font-semibold">Difference</th>
+                      <th className="px-5 py-2.5 text-right font-semibold">Result</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {visibleFields.map((field) => (
+                      <tr
+                        key={field.field}
                         className={cn(
-                          "px-4 py-3 font-mono text-[11px] tabular-nums",
-                          field.status === "match"
-                            ? "text-slate-300"
-                            : "text-critical-300",
+                          "border-b border-white/[0.035]",
+                          field.status === "mismatch" && "bg-critical-500/[0.04]",
+                          field.status === "missing" && "bg-caution-500/[0.03]",
                         )}
                       >
-                        {field.broker}
-                      </td>
-                      <td className="px-4 py-3 font-mono text-[10px] tabular-nums text-slate-500">
-                        {field.difference ?? "—"}
-                      </td>
-                      <td className="px-5 py-3 text-right">
-                        <FieldStatusBadge status={field.status} />
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            {exception.match.discrepancies.length === 0 ? (
+                        <td className="px-5 py-3 text-[11px] font-medium text-slate-300">
+                          {field.field}
+                        </td>
+                        <td className="px-4 py-3 font-mono text-[11px] tabular-nums text-slate-300">
+                          {field.internal}
+                        </td>
+                        <td
+                          className={cn(
+                            "px-4 py-3 font-mono text-[11px] tabular-nums",
+                            field.status === "match"
+                              ? "text-slate-300"
+                              : "text-critical-300",
+                          )}
+                        >
+                          {field.broker}
+                        </td>
+                        <td className="px-4 py-3 font-mono text-[10px] tabular-nums text-slate-500">
+                          {field.difference ?? "—"}
+                        </td>
+                        <td className="px-5 py-3 text-right">
+                          <FieldStatusBadge status={field.status} />
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <EmptyState
+                icon={<FileText className="h-5 w-5" />}
+                title="No field comparison available"
+                description="The match result for this exception could not be loaded."
+              />
+            )}
+            {isResolved && exception.match.discrepancies.length === 0 ? (
               <div className="border-t border-white/[0.05] px-5 py-3 text-[10px] text-positive-400">
                 <CheckCircle2 className="mr-1 inline h-3 w-3" />
-                All fields now reconcile after the recorded correction. The
-                historical discrepancy remains in the audit log.
+                All fields reconcile in the stored match result. The original
+                discrepancy remains in the audit log.
               </div>
             ) : null}
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.05] px-5 py-3 text-[10px] text-slate-500">
               <span className="inline-flex items-center gap-1.5">
                 <FileText className="h-3 w-3 text-slate-600" /> Source:{" "}
-                {confirmation.document.fileName} ({confirmation.document.format},{" "}
-                {confirmation.document.extractionConfidence}% extraction
-                confidence)
+                {confirmation?.document.fileName ??
+                  extracted?.document?.file_name ??
+                  "Uploaded confirmation"}{" "}
+                {confirmation
+                  ? `(${confirmation.document.format}, ${confirmation.document.extractionConfidence}% extraction confidence)`
+                  : extracted
+                    ? `(${extracted.document?.format ?? "document"}, ${Math.round(extracted.confidence)}% extraction confidence)`
+                    : ""}
               </span>
               <span className="font-mono text-[9px] text-slate-600">
-                {confirmation.confirmationRef}
+                {confirmation?.confirmationRef ?? extracted?.tradeReference ?? exception.id}
               </span>
             </div>
           </Card>
@@ -405,7 +484,7 @@ export function ExceptionDetailPage() {
                   <Sparkles className="h-3.5 w-3.5" />
                 </span>
                 <div>
-                  <CardTitle>AI discrepancy explanation</CardTitle>
+                  <CardTitle>Discrepancy explanation</CardTitle>
                   <p className="mt-0.5 text-[10px] text-slate-500">
                     Generated from the deterministic match result — not a record
                     modification
@@ -464,28 +543,34 @@ export function ExceptionDetailPage() {
               {!isResolved ? (
                 <div className="mt-4 flex flex-wrap gap-2 border-t border-white/[0.05] pt-4">
                   <Button
-                    variant="outline"
-                    size="md"
-                    onClick={() => setMode("verify")}
-                  >
-                    <MailCheck className="h-3.5 w-3.5" /> Request verification
-                  </Button>
-                  <Button
                     variant="secondary"
                     size="md"
                     onClick={() => setMode("assign")}
+                    disabled={!canReview}
                   >
                     <UserPlus className="h-3.5 w-3.5" /> Assign reviewer
                   </Button>
-                  <Button
-                    variant="ghost"
-                    size="md"
-                    className="text-critical-400 hover:text-critical-300"
-                    onClick={() => setMode("escalate")}
-                  >
-                    <AlertOctagon className="h-3.5 w-3.5" /> Escalate
-                  </Button>
+                  {!isApproved ? (
+                    <Button
+                      variant="outline"
+                      size="md"
+                      onClick={() => setMode("approve")}
+                      disabled={!canApprove}
+                    >
+                      <ShieldAlert className="h-3.5 w-3.5" /> Approve exception
+                    </Button>
+                  ) : (
+                    <span className="inline-flex items-center gap-1.5 rounded-md border border-positive-500/20 bg-positive-500/[0.05] px-2.5 py-1.5 text-[10px] text-positive-400">
+                      <CheckCircle2 className="h-3 w-3" /> Four-eyes approved
+                    </span>
+                  )}
                 </div>
+              ) : null}
+              {!canReview && !isResolved ? (
+                <p className="mt-3 text-[9px] leading-relaxed text-slate-600">
+                  Your current role is read-only. An analyst, operations manager
+                  or administrator can assign and resolve exceptions.
+                </p>
               ) : null}
             </div>
           </Card>
@@ -562,7 +647,11 @@ export function ExceptionDetailPage() {
                 <p
                   className={cn(
                     "mt-0.5 text-[11px] font-medium",
-                    days <= 1 ? "text-critical-400" : days <= 3 ? "text-caution-400" : "text-slate-300",
+                    days <= 1
+                      ? "text-critical-400"
+                      : days <= 3
+                        ? "text-caution-400"
+                        : "text-slate-300",
                   )}
                 >
                   {urgency}
@@ -573,8 +662,10 @@ export function ExceptionDetailPage() {
                   Prioritization reason
                 </p>
                 <p className="mt-1 text-[10px] leading-relaxed text-slate-400">
-                  {RISK_COPY[exception.riskLevel].rationale} Category:{" "}
-                  {exception.category}.{" "}
+                  {exception.riskReason
+                    ? `${exception.riskReason} `
+                    : `${RISK_COPY[exception.riskLevel].rationale} `}
+                  Category: {exception.category}.{" "}
                   {exception.assignedReviewer
                     ? `Assigned to ${exception.assignedReviewer}.`
                     : "No reviewer assigned yet."}
@@ -597,36 +688,75 @@ export function ExceptionDetailPage() {
                 <ShieldAlert className="h-3.5 w-3.5 text-slate-500" />
               </CardHeader>
               <CardContent className="space-y-3">
-                <p className="text-[10px] leading-relaxed text-slate-500">
-                  Corrective actions require human authorization. The acting
-                  reviewer is stamped on the audit entry along with previous and
-                  new values.
-                </p>
+                <div className="rounded-lg border border-white/[0.06] bg-white/[0.02] px-3 py-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[10px] text-slate-500">
+                      Approval status
+                    </span>
+                    <Badge variant={isApproved ? "success" : "warning"}>
+                      {isApproved ? "Approved" : "Pending"}
+                    </Badge>
+                  </div>
+                  {exception.approvedByName ? (
+                    <p className="mt-1.5 text-[9px] leading-relaxed text-slate-500">
+                      Approved by {exception.approvedByName}
+                      {exception.approvedAt
+                        ? ` · ${formatDateTime(exception.approvedAt)}`
+                        : ""}
+                      {exception.approvalNote
+                        ? ` · ${exception.approvalNote}`
+                        : ""}
+                    </p>
+                  ) : (
+                    <p className="mt-1.5 text-[9px] leading-relaxed text-slate-500">
+                      An operations manager or administrator must approve before
+                      a correction can be applied.
+                    </p>
+                  )}
+                </div>
+
+                <Button
+                  variant="secondary"
+                  size="md"
+                  className="w-full"
+                  onClick={() => setMode("approve")}
+                  disabled={!canApprove || isApproved}
+                >
+                  <ShieldAlert className="h-3.5 w-3.5" />
+                  {isApproved ? "Exception already approved" : "Approve exception"}
+                </Button>
                 <Button
                   variant="primary"
                   size="md"
                   className="w-full"
                   onClick={() => setMode("correct")}
-                  disabled={
-                    exception.match.discrepancies.every(
-                      (field) => field.status !== "mismatch",
-                    ) && exception.match.missingFields.length === 0
-                  }
+                  disabled={!canCorrect}
                 >
-                  <CheckCheck className="h-3.5 w-3.5" /> Approve verified correction
+                  <CheckCheck className="h-3.5 w-3.5" /> Apply verified correction
                 </Button>
                 <Button
-                  variant="secondary"
+                  variant="outline"
                   size="md"
                   className="w-full"
                   onClick={() => setMode("resolve")}
+                  disabled={!canReview}
                 >
                   <CheckCircle2 className="h-3.5 w-3.5" /> Mark resolved
                 </Button>
                 <p className="text-[9px] leading-relaxed text-slate-600">
-                  {state.settings.workflow.requireDualApproval
-                    ? "Dual authorization is enabled in workflow settings; the confirmation step records the second-reviewer check."
-                    : "Single-reviewer authorization is enabled in workflow settings."}
+                  {!canReview
+                    ? "Your role has read-only access to exceptions."
+                    : !canApprove
+                      ? "Analysts can assign and resolve exceptions. Approval and trade corrections require an operations manager or administrator."
+                      : !isApproved
+                        ? "Approve the exception first. When dual approval is enabled, a different approver must apply the correction."
+                        : !trade
+                          ? "This exception has no linked internal trade, so extracted values cannot be applied automatically."
+                          : correctionBlockedByDualApproval
+                            ? "Dual approval is enabled: you approved this exception, so another approver must apply the correction."
+                            : dualApproval
+                              ? "Dual approval is enabled. Applying the correction will be recorded against your approver identity."
+                              : "Single approver authorization is enabled in server settings."}
                 </p>
               </CardContent>
             </Card>
@@ -640,7 +770,9 @@ export function ExceptionDetailPage() {
                 <div className="flex items-center justify-between">
                   <span className="text-slate-500">Resolved by</span>
                   <span className="text-slate-200">
-                    {exception.assignedReviewer ?? state.settings.profile.name}
+                    {exception.resolvedByName ??
+                      exception.assignedReviewer ??
+                      "Reviewer"}
                   </span>
                 </div>
                 <div className="flex items-center justify-between">
@@ -651,8 +783,14 @@ export function ExceptionDetailPage() {
                       : "—"}
                   </span>
                 </div>
+                <div className="flex items-center justify-between gap-4">
+                  <span className="text-slate-500">Action</span>
+                  <span className="text-right text-slate-200">
+                    {exception.resolutionAction ?? "—"}
+                  </span>
+                </div>
                 <p className="border-t border-white/[0.05] pt-2 leading-relaxed">
-                  {exception.resolution}
+                  {exception.resolution ?? "No resolution note recorded."}
                 </p>
               </CardContent>
             </Card>
@@ -660,52 +798,121 @@ export function ExceptionDetailPage() {
 
           <Card>
             <CardHeader>
-              <CardTitle>Trade snapshot</CardTitle>
-              <Link
-                to={`/trades/${trade.id}`}
-                className="text-[10px] text-accent-300 transition hover:text-accent-200"
-              >
-                Open
-              </Link>
-            </CardHeader>
-            <div className="divide-y divide-white/[0.035]">
-              {[
-                { label: "Trade ID", value: trade.tradeId, mono: true },
-                {
-                  label: "Instrument",
-                  value: `${trade.instrument.name} (${trade.instrument.ticker})`,
-                },
-                { label: "Counterparty", value: trade.counterparty },
-                {
-                  label: "Quantity",
-                  value: trade.quantity.toLocaleString(),
-                  mono: true,
-                },
-                {
-                  label: "Price",
-                  value: formatMoney(trade.price, trade.currency, {
-                    decimals: 4,
-                  }),
-                  mono: true,
-                },
-                { label: "Settlement", value: formatDate(trade.settlementDate) },
-              ].map((item) => (
-                <div
-                  key={item.label}
-                  className="flex items-center justify-between gap-4 px-4 py-2.5"
+              <CardTitle>
+                {trade ? "Trade snapshot" : "Extracted confirmation"}
+              </CardTitle>
+              {trade ? (
+                <Link
+                  to={`/trades/${trade.id}`}
+                  className="text-[10px] text-accent-300 transition hover:text-accent-200"
                 >
-                  <span className="text-[9px] text-slate-600">{item.label}</span>
-                  <span
-                    className={cn(
-                      "text-right text-[10px] text-slate-300",
-                      item.mono && "font-mono tabular-nums",
-                    )}
+                  Open
+                </Link>
+              ) : (
+                <Badge variant="warning">Unmatched</Badge>
+              )}
+            </CardHeader>
+            {trade ? (
+              <div className="divide-y divide-white/[0.035]">
+                {[
+                  { label: "Trade ID", value: trade.tradeId, mono: true },
+                  {
+                    label: "Instrument",
+                    value: `${trade.instrument.name} (${trade.instrument.ticker})`,
+                  },
+                  { label: "Counterparty", value: trade.counterparty },
+                  {
+                    label: "Quantity",
+                    value: trade.quantity.toLocaleString(),
+                    mono: true,
+                  },
+                  {
+                    label: "Price",
+                    value: formatMoney(trade.price, trade.currency, {
+                      decimals: 4,
+                    }),
+                    mono: true,
+                  },
+                  { label: "Settlement", value: formatDate(trade.settlementDate) },
+                ].map((item) => (
+                  <div
+                    key={item.label}
+                    className="flex items-center justify-between gap-4 px-4 py-2.5"
                   >
-                    {item.value}
-                  </span>
-                </div>
-              ))}
-            </div>
+                    <span className="text-[9px] text-slate-600">{item.label}</span>
+                    <span
+                      className={cn(
+                        "text-right text-[10px] text-slate-300",
+                        item.mono && "font-mono tabular-nums",
+                      )}
+                    >
+                      {item.value}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            ) : extracted ? (
+              <div className="divide-y divide-white/[0.035]">
+                {[
+                  {
+                    label: "Trade reference",
+                    value: extracted.tradeReference || "Not extracted",
+                    mono: true,
+                  },
+                  {
+                    label: "Instrument",
+                    value: extracted.instrumentName || "Not extracted",
+                  },
+                  {
+                    label: "Counterparty",
+                    value: extracted.counterpartyName || "Not extracted",
+                  },
+                  {
+                    label: "Quantity",
+                    value:
+                      extracted.quantity === null
+                        ? "Not extracted"
+                        : extracted.quantity.toLocaleString(),
+                    mono: true,
+                  },
+                  {
+                    label: "Price",
+                    value:
+                      extracted.price === null
+                        ? "Not extracted"
+                        : formatMoney(extracted.price, extracted.currency || "USD", {
+                            decimals: 4,
+                          }),
+                    mono: true,
+                  },
+                  {
+                    label: "Settlement",
+                    value: extracted.settlementDate
+                      ? formatDate(extracted.settlementDate)
+                      : "Not extracted",
+                  },
+                ].map((item) => (
+                  <div
+                    key={item.label}
+                    className="flex items-center justify-between gap-4 px-4 py-2.5"
+                  >
+                    <span className="text-[9px] text-slate-600">{item.label}</span>
+                    <span
+                      className={cn(
+                        "text-right text-[10px] text-slate-300",
+                        item.mono && "font-mono tabular-nums",
+                      )}
+                    >
+                      {item.value}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="px-4 py-6 text-center text-[10px] text-slate-600">
+                No trade or extracted record snapshot is available.
+              </p>
+            )}
           </Card>
 
           <Card>
@@ -721,7 +928,7 @@ export function ExceptionDetailPage() {
             <div className="divide-y divide-white/[0.035]">
               {tradeAudit.length === 0 ? (
                 <p className="px-4 py-6 text-center text-[10px] text-slate-600">
-                  No audit events recorded for this trade yet.
+                  No audit events recorded for this exception yet.
                 </p>
               ) : (
                 tradeAudit.map((event) => (
@@ -745,11 +952,6 @@ export function ExceptionDetailPage() {
               )}
             </div>
           </Card>
-
-          <div className="flex items-center gap-2 px-1 text-[9px] text-slate-600">
-            <Mail className="h-3 w-3" />
-            Broker contact routed via operations mailbox.
-          </div>
         </div>
       </div>
 
@@ -758,15 +960,8 @@ export function ExceptionDetailPage() {
           key={mode}
           mode={mode}
           exception={exception}
-          dualApproval={state.settings.workflow.requireDualApproval}
-          reviewers={[
-            state.settings.profile.name,
-            "Priya Nair",
-            "Daniel Cho",
-            "Amaka Obi",
-            "Lucas Meyer",
-            "Sofia Alvarez",
-          ]}
+          dualApproval={dualApproval}
+          reviewers={reviewerUsers}
           onClose={() => setMode(null)}
           onSubmit={handleAction}
         />
@@ -786,9 +981,9 @@ function ActionDialog({
   mode: ActionMode;
   exception: ExceptionView;
   dualApproval: boolean;
-  reviewers: string[];
+  reviewers: UserRead[];
   onClose: () => void;
-  onSubmit: (values: ActionFormValues) => void;
+  onSubmit: (values: ActionFormValues) => Promise<void>;
 }) {
   const copy = ACTION_COPY[mode];
   const schema = useMemo<z.ZodType<ActionFormValues>>(() => {
@@ -799,30 +994,20 @@ function ActionDialog({
         confirm: z.boolean().optional(),
       }) as z.ZodType<ActionFormValues>;
     }
-    if (mode === "correct" || mode === "resolve") {
-      return z.object({
-        note: z
-          .string()
-          .trim()
-          .min(10, "Provide at least 10 characters of resolution evidence."),
-        reviewer: z.string().optional(),
-        confirm: z
-          .boolean()
-          .refine((value) => value === true, {
-            message:
-              dualApproval
-                ? "Confirm that the second-reviewer check has been completed."
-                : "You must authorize this action.",
-          }),
-      }) as z.ZodType<ActionFormValues>;
-    }
     return z.object({
       note: z
         .string()
         .trim()
         .min(8, "Provide at least 8 characters of context."),
       reviewer: z.string().optional(),
-      confirm: z.boolean().optional(),
+      confirm: z
+        .boolean()
+        .refine((value) => value === true, {
+          message:
+            dualApproval && mode === "correct"
+              ? "Confirm that the authorization requirements have been met."
+              : "You must authorize this action.",
+        }),
     }) as z.ZodType<ActionFormValues>;
   }, [dualApproval, mode]);
 
@@ -833,7 +1018,7 @@ function ActionDialog({
   } = useForm<ActionFormValues>({
     resolver: zodResolver(schema),
     defaultValues: {
-      reviewer: exception.assignedReviewer ?? "",
+      reviewer: exception.assignedToId ?? "",
       note: "",
       confirm: false,
     },
@@ -844,7 +1029,7 @@ function ActionDialog({
       open
       onClose={onClose}
       title={copy.title}
-      description={`${exception.id} · ${exception.internalTrade.tradeId} · ${exception.category}`}
+      description={`${exception.id} · ${tradeLabel(exception)} · ${exception.category}`}
       footer={
         <>
           <Button variant="ghost" size="md" onClick={onClose}>
@@ -861,47 +1046,57 @@ function ActionDialog({
         </>
       }
     >
-      <form
-        className="space-y-4"
-        onSubmit={handleSubmit(onSubmit)}
-        noValidate
-      >
+      <form className="space-y-4" onSubmit={handleSubmit(onSubmit)} noValidate>
         <p className="text-[11px] leading-relaxed text-slate-400">
           {copy.description}
         </p>
 
         {mode === "assign" ? (
-          <div>
-            <Label htmlFor="reviewer">Assign to reviewer</Label>
-            <Select id="reviewer" {...register("reviewer")}>
-              <option value="">Select a reviewer…</option>
-              {reviewers.map((reviewer) => (
-                <option key={reviewer} value={reviewer}>
-                  {reviewer}
-                </option>
-              ))}
-            </Select>
-            <FieldError message={errors.reviewer?.message} />
-          </div>
+          <>
+            <div>
+              <Label htmlFor="reviewer">Assign to reviewer</Label>
+              <Select id="reviewer" {...register("reviewer")}>
+                <option value="">Select a reviewer…</option>
+                {reviewers.map((reviewer) => (
+                  <option key={reviewer.id} value={reviewer.id}>
+                    {reviewer.full_name} ·{" "}
+                    {ROLE_LABELS[reviewer.role] ?? reviewer.role}
+                  </option>
+                ))}
+              </Select>
+              <FieldError message={errors.reviewer?.message} />
+              {reviewers.length === 0 ? (
+                <p className="mt-1.5 text-[10px] text-slate-500">
+                  No active reviewer accounts are available to assign.
+                </p>
+              ) : null}
+            </div>
+            <div>
+              <Label htmlFor="assign-note">Assignment note (optional)</Label>
+              <Textarea
+                id="assign-note"
+                placeholder="e.g. Settlement cut-off is tomorrow; please prioritise this review."
+                {...register("note")}
+              />
+            </div>
+          </>
         ) : (
           <div>
             <Label htmlFor="note">
               {mode === "correct"
                 ? "Correction evidence and rationale"
-                : mode === "resolve"
-                  ? "Resolution evidence"
-                  : "Reason / instruction"}
+                : mode === "approve"
+                  ? "Approval rationale"
+                  : "Resolution evidence"}
             </Label>
             <Textarea
               id="note"
               placeholder={
-                mode === "verify"
-                  ? "e.g. Requesting reissued confirmation for settlement date variance."
-                  : mode === "escalate"
-                    ? "e.g. Settlement cut-off in 4 hours; insufficient time for broker response."
-                    : mode === "correct"
-                      ? "e.g. Broker verified executed price against trade blotter. Market data supports correction."
-                      : "e.g. Broker reissued confirmation with corrected settlement terms; no record change required."
+                mode === "approve"
+                  ? "e.g. Evidence reviewed; correction to the internal trade is authorized."
+                  : mode === "correct"
+                    ? "e.g. Broker verified executed price against trade blotter. Market data supports correction."
+                    : "e.g. Broker reissued confirmation with corrected settlement terms; no record change required."
               }
               {...register("note")}
             />
@@ -909,7 +1104,7 @@ function ActionDialog({
           </div>
         )}
 
-        {mode === "correct" || mode === "resolve" ? (
+        {mode !== "assign" ? (
           <div className="rounded-lg border border-caution-500/20 bg-caution-500/[0.04] p-3">
             <label className="flex cursor-pointer items-start gap-2.5">
               <input
@@ -918,8 +1113,8 @@ function ActionDialog({
                 className="mt-0.5 h-3.5 w-3.5 rounded border-white/20 bg-ink-950 accent-accent-500"
               />
               <span className="text-[10px] leading-relaxed text-slate-300">
-                {dualApproval
-                  ? "I confirm the second-reviewer check has been completed and authorize this action under the dual-approval policy."
+                {mode === "correct" && dualApproval
+                  ? "I confirm the exception was approved by a different authorized approver and authorize applying this correction."
                   : "I authorize this action under my user role. I understand it will be written to the append-only audit trail."}
               </span>
             </label>
@@ -928,11 +1123,10 @@ function ActionDialog({
         ) : null}
 
         <div className="flex items-start gap-2 rounded-md border border-white/[0.06] bg-white/[0.02] px-3 py-2">
-          <ShieldAlert className="mt-0.5 h-3 w-3 shrink-0 text-slate-500" />
+          <AlertOctagon className="mt-0.5 h-3 w-3 shrink-0 text-slate-500" />
           <p className="text-[9px] leading-relaxed text-slate-500">
-            Acting as an authorized operations reviewer. The system records the
-            actor, timestamp, previous state and new state. AI cannot approve or
-            execute this action.
+            The API records the acting user, timestamp, previous state and new
+            state. AI cannot approve or execute this action.
           </p>
         </div>
       </form>

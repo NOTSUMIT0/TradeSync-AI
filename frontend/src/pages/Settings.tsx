@@ -1,27 +1,23 @@
-import { useEffect, useMemo, useState } from "react";
-import { useForm, type UseFormRegisterReturn } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { z } from "zod";
+import { useMemo, useState } from "react";
 import {
-  AlertTriangle,
   Bell,
   CheckCircle2,
   Database,
-  Download,
   Gauge,
   Info,
   Mail,
   Monitor,
+  RefreshCcw,
   RotateCcw,
   Save,
   ShieldCheck,
   SlidersHorizontal,
   UserRound,
+  Users,
   Workflow,
 } from "lucide-react";
 import type { AppSettings } from "@/types";
 import { useApp } from "@/store/AppStore";
-import { DEFAULT_SETTINGS } from "@/data/demoData";
 import { PageHeader } from "@/components/common/PageHeader";
 import { Button } from "@/components/ui/button";
 import {
@@ -30,678 +26,28 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Dialog } from "@/components/ui/dialog";
-import { FieldError, Input, Label, Select } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/components/ui/toast";
-import { cn, formatDateTime } from "@/lib/utils";
+import { cn, formatDateTime, toNumber } from "@/lib/utils";
 
-const settingsSchema = z.object({
-  profile: z.object({
-    name: z.string().trim().min(2, "Enter the reviewer's full name."),
-    email: z
-      .string()
-      .trim()
-      .min(1, "Enter an email address.")
-      .email("Enter a valid email address."),
-    role: z.string().trim().min(2, "Enter a role."),
-    team: z.string().trim().min(2, "Enter a team name."),
-  }),
-  notifications: z.object({
-    exceptionAlerts: z.boolean(),
-    documentProcessing: z.boolean(),
-    dailyDigest: z.boolean(),
-    email: z.boolean(),
-    desktop: z.boolean(),
-  }),
-  riskThresholds: z
-    .object({
-      high: z
-        .number({ invalid_type_error: "Enter a high-risk score." })
-        .min(1, "Minimum is 1.")
-        .max(98, "Maximum is 98."),
-      critical: z
-        .number({ invalid_type_error: "Enter a critical-risk score." })
-        .min(2, "Minimum is 2.")
-        .max(99, "Maximum is 99."),
-    })
-    .refine((value) => value.critical > value.high, {
-      message: "Critical must be higher than high.",
-      path: ["critical"],
-    }),
-  tolerances: z.object({
-    pricePct: z
-      .number({ invalid_type_error: "Enter a price tolerance." })
-      .min(0, "Tolerance cannot be negative.")
-      .max(5, "Maximum variance is 5%."),
-    quantityUnits: z
-      .number({ invalid_type_error: "Enter a quantity tolerance." })
-      .min(0, "Tolerance cannot be negative.")
-      .max(100000, "Maximum is 100,000 units."),
-    settlementDays: z
-      .number({ invalid_type_error: "Enter a settlement tolerance." })
-      .min(0, "Tolerance cannot be negative.")
-      .max(10, "Maximum is 10 days."),
-  }),
-  workflow: z.object({
-    autoAssign: z.boolean(),
-    requireDualApproval: z.boolean(),
-    autoEscalateHours: z
-      .number({ invalid_type_error: "Enter an escalation window." })
-      .min(1, "Minimum is 1 hour.")
-      .max(72, "Maximum is 72 hours."),
-  }),
-  application: z.object({
-    density: z.enum(["comfortable", "compact"]),
-    animations: z.boolean(),
-  }),
-});
-
-const SECTION_ICONS = {
-  profile: UserRound,
-  notifications: Bell,
-  risk: ShieldCheck,
-  tolerances: SlidersHorizontal,
-  workflow: Workflow,
-  application: Monitor,
+const ROLE_LABELS: Record<string, string> = {
+  admin: "Administrator",
+  ops_manager: "Operations manager",
+  analyst: "Analyst",
+  viewer: "Viewer",
 };
-
-export function SettingsPage() {
-  const { state, actions } = useApp();
-  const { toast } = useToast();
-  const [resetOpen, setResetOpen] = useState(false);
-
-  const {
-    register,
-    handleSubmit,
-    reset,
-    formState: { errors, isDirty, isSubmitting },
-  } = useForm<AppSettings>({
-    resolver: zodResolver(settingsSchema),
-    defaultValues: state.settings,
-    mode: "onBlur",
-  });
-
-  useEffect(() => {
-    reset(state.settings);
-  }, [reset, state.settings]);
-
-  const documentCount = useMemo(
-    () => state.brokerConfirmations.length + state.uploadedDocuments.length,
-    [state.brokerConfirmations.length, state.uploadedDocuments.length],
-  );
-
-  const onSubmit = (values: AppSettings) => {
-    actions.updateSettings(values, state.settings.profile.name);
-    reset(values);
-    toast({
-      title: "Configuration saved",
-      description:
-        "Your settings were applied and the change was written to the audit trail.",
-      type: "success",
-    });
-  };
-
-  const exportSnapshot = () => {
-    const snapshot = {
-      exportedAt: new Date().toISOString(),
-      product: "TradeSync AI",
-      environment: "Proof of concept",
-      state,
-    };
-    const blob = new Blob([JSON.stringify(snapshot, null, 2)], {
-      type: "application/json",
-    });
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement("a");
-    anchor.href = url;
-    anchor.download = "tradesync-ai-demo-snapshot.json";
-    anchor.click();
-    URL.revokeObjectURL(url);
-    toast({
-      title: "Demo snapshot exported",
-      description: "The active local dataset and configuration were exported.",
-      type: "success",
-    });
-  };
-
-  const confirmReset = () => {
-    actions.resetDemo();
-    reset(DEFAULT_SETTINGS);
-    setResetOpen(false);
-    toast({
-      title: "Demo workspace reset",
-      description:
-        "Trades, confirmations, exceptions, documents and settings were restored to the seeded dataset.",
-      type: "warning",
-    });
-  };
-
-  return (
-    <div>
-      <PageHeader
-        eyebrow="System configuration"
-        title="Settings"
-        description="Configure reviewer identity, notification routing, matching tolerances, risk thresholds and workflow controls. Changes are validated and recorded in the audit trail."
-        meta={
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge variant={isDirty ? "warning" : "success"}>
-              {isDirty ? (
-                <>
-                  <AlertTriangle className="h-3 w-3" /> Unsaved changes
-                </>
-              ) : (
-                <>
-                  <CheckCircle2 className="h-3 w-3" /> Configuration in sync
-                </>
-              )}
-            </Badge>
-            <span className="text-[10px] text-slate-500">
-              Saved configuration is persisted locally for this demo session.
-            </span>
-          </div>
-        }
-        actions={
-          <>
-            <Button
-              variant="secondary"
-              size="md"
-              type="button"
-              onClick={() => reset(state.settings)}
-              disabled={!isDirty}
-            >
-              <RotateCcw className="h-3.5 w-3.5" /> Discard
-            </Button>
-            <Button
-              variant="primary"
-              size="md"
-              type="submit"
-              form="settings-form"
-              loading={isSubmitting}
-            >
-              <Save className="h-3.5 w-3.5" /> Save configuration
-            </Button>
-          </>
-        }
-      />
-
-      <form
-        id="settings-form"
-        onSubmit={handleSubmit(onSubmit)}
-        className="grid grid-cols-1 gap-4 xl:grid-cols-2"
-        noValidate
-      >
-        <Card>
-          <CardHeader>
-            <div className="flex items-center gap-2.5">
-              <span className="flex h-7 w-7 items-center justify-center rounded-md border border-accent-500/20 bg-accent-500/[0.06] text-accent-300">
-                <SECTION_ICONS.profile className="h-3.5 w-3.5" />
-              </span>
-              <div>
-                <CardTitle>Reviewer profile</CardTitle>
-                <p className="mt-0.5 text-[10px] text-slate-500">
-                  Identity stamped on approvals and audit records
-                </p>
-              </div>
-            </div>
-          </CardHeader>
-          <CardContent className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div>
-              <Label htmlFor="profile-name">Full name</Label>
-              <Input
-                id="profile-name"
-                autoComplete="name"
-                {...register("profile.name")}
-              />
-              <FieldError message={errors.profile?.name?.message} />
-            </div>
-            <div>
-              <Label htmlFor="profile-role">Role</Label>
-              <Input id="profile-role" {...register("profile.role")} />
-              <FieldError message={errors.profile?.role?.message} />
-            </div>
-            <div>
-              <Label htmlFor="profile-email">Email</Label>
-              <Input
-                id="profile-email"
-                type="email"
-                autoComplete="email"
-                {...register("profile.email")}
-              />
-              <FieldError message={errors.profile?.email?.message} />
-            </div>
-            <div>
-              <Label htmlFor="profile-team">Team</Label>
-              <Input id="profile-team" {...register("profile.team")} />
-              <FieldError message={errors.profile?.team?.message} />
-            </div>
-            <div className="sm:col-span-2">
-              <div className="flex items-start gap-2 rounded-lg border border-white/[0.06] bg-white/[0.02] px-3 py-2.5">
-                <Info className="mt-0.5 h-3 w-3 shrink-0 text-slate-500" />
-                <p className="text-[10px] leading-relaxed text-slate-500">
-                  The reviewer profile is used to attribute human approvals.
-                  Automated extraction and matching events remain system-owned
-                  and cannot be re-attributed.
-                </p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <div className="flex items-center gap-2.5">
-              <span className="flex h-7 w-7 items-center justify-center rounded-md border border-accent-500/20 bg-accent-500/[0.06] text-accent-300">
-                <SECTION_ICONS.notifications className="h-3.5 w-3.5" />
-              </span>
-              <div>
-                <CardTitle>Notifications</CardTitle>
-                <p className="mt-0.5 text-[10px] text-slate-500">
-                  Operational alert routing for this demo session
-                </p>
-              </div>
-            </div>
-          </CardHeader>
-          <CardContent className="space-y-1">
-            <ToggleRow
-              label="Exception alerts"
-              description="Notify when an exception is created or escalated."
-              registration={register("notifications.exceptionAlerts")}
-            />
-            <ToggleRow
-              label="Document processing"
-              description="Notify when document extraction completes."
-              registration={register("notifications.documentProcessing")}
-            />
-            <ToggleRow
-              label="Daily digest"
-              description="Receive an end-of-day reconciliation summary."
-              registration={register("notifications.dailyDigest")}
-            />
-            <div className="my-2 h-px bg-white/[0.05]" />
-            <ToggleRow
-              label="Email delivery"
-              description="Route the above alerts to the reviewer mailbox."
-              registration={register("notifications.email")}
-              icon={<Mail className="h-3 w-3" />}
-            />
-            <ToggleRow
-              label="Desktop delivery"
-              description="Show in-app toast notifications for new events."
-              registration={register("notifications.desktop")}
-              icon={<Monitor className="h-3 w-3" />}
-            />
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <div className="flex items-center gap-2.5">
-              <span className="flex h-7 w-7 items-center justify-center rounded-md border border-critical-500/20 bg-critical-500/[0.06] text-critical-400">
-                <SECTION_ICONS.risk className="h-3.5 w-3.5" />
-              </span>
-              <div>
-                <CardTitle>Risk thresholds</CardTitle>
-                <p className="mt-0.5 text-[10px] text-slate-500">
-                  Scores that separate high from critical escalation
-                </p>
-              </div>
-            </div>
-            <Gauge className="h-4 w-4 text-slate-600" />
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <Label htmlFor="risk-high">High-risk at score</Label>
-                <Input
-                  id="risk-high"
-                  type="number"
-                  min={1}
-                  max={98}
-                  step={1}
-                  {...register("riskThresholds.high", { valueAsNumber: true })}
-                />
-                <FieldError message={errors.riskThresholds?.high?.message} />
-              </div>
-              <div>
-                <Label htmlFor="risk-critical">Critical at score</Label>
-                <Input
-                  id="risk-critical"
-                  type="number"
-                  min={2}
-                  max={99}
-                  step={1}
-                  {...register("riskThresholds.critical", {
-                    valueAsNumber: true,
-                  })}
-                />
-                <FieldError message={errors.riskThresholds?.critical?.message} />
-              </div>
-            </div>
-            <div className="relative">
-              <div className="flex h-2 overflow-hidden rounded-full">
-                <div className="h-full flex-1 bg-positive-500/50" />
-                <div className="h-full flex-1 bg-caution-500/50" />
-                <div className="h-full flex-1 bg-critical-500/40" />
-                <div className="h-full flex-1 bg-critical-500/70" />
-              </div>
-              <p className="mt-2 text-[9px] leading-relaxed text-slate-600">
-                Low → medium → high → critical. Risk scores remain derived; only
-                the band boundaries are configurable.
-              </p>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <div className="flex items-center gap-2.5">
-              <span className="flex h-7 w-7 items-center justify-center rounded-md border border-accent-500/20 bg-accent-500/[0.06] text-accent-300">
-                <SECTION_ICONS.tolerances className="h-3.5 w-3.5" />
-              </span>
-              <div>
-                <CardTitle>Matching tolerances</CardTitle>
-                <p className="mt-0.5 text-[10px] text-slate-500">
-                  Variances absorbed before an exception is raised
-                </p>
-              </div>
-            </div>
-            <Badge variant="outline" className="text-[9px]">
-              Applied on re-match
-            </Badge>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <div>
-                <Label htmlFor="tolerance-price">Price variance %</Label>
-                <Input
-                  id="tolerance-price"
-                  type="number"
-                  min={0}
-                  max={5}
-                  step={0.01}
-                  {...register("tolerances.pricePct", { valueAsNumber: true })}
-                />
-                <FieldError message={errors.tolerances?.pricePct?.message} />
-              </div>
-              <div>
-                <Label htmlFor="tolerance-quantity">Quantity units</Label>
-                <Input
-                  id="tolerance-quantity"
-                  type="number"
-                  min={0}
-                  max={100000}
-                  step={1}
-                  {...register("tolerances.quantityUnits", {
-                    valueAsNumber: true,
-                  })}
-                />
-                <FieldError
-                  message={errors.tolerances?.quantityUnits?.message}
-                />
-              </div>
-              <div>
-                <Label htmlFor="tolerance-settlement">Settlement days</Label>
-                <Input
-                  id="tolerance-settlement"
-                  type="number"
-                  min={0}
-                  max={10}
-                  step={1}
-                  {...register("tolerances.settlementDays", {
-                    valueAsNumber: true,
-                  })}
-                />
-                <FieldError
-                  message={errors.tolerances?.settlementDays?.message}
-                />
-              </div>
-            </div>
-            <div className="flex items-start gap-2 rounded-lg border border-white/[0.06] bg-white/[0.02] px-3 py-2.5">
-              <Info className="mt-0.5 h-3 w-3 shrink-0 text-slate-500" />
-              <p className="text-[10px] leading-relaxed text-slate-500">
-                Tolerances affect comparison results immediately after saving.
-                Existing exceptions are not resolved automatically; they remain
-                in the queue until a reviewer closes them.
-              </p>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <div className="flex items-center gap-2.5">
-              <span className="flex h-7 w-7 items-center justify-center rounded-md border border-accent-500/20 bg-accent-500/[0.06] text-accent-300">
-                <SECTION_ICONS.workflow className="h-3.5 w-3.5" />
-              </span>
-              <div>
-                <CardTitle>Workflow controls</CardTitle>
-                <p className="mt-0.5 text-[10px] text-slate-500">
-                  Assignment, approval and escalation policy
-                </p>
-              </div>
-            </div>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <ToggleRow
-              label="Automatic assignment"
-              description="Assign new exceptions to the on-duty reviewer."
-              registration={register("workflow.autoAssign")}
-            />
-            <ToggleRow
-              label="Require dual approval"
-              description="Enforce a second-reviewer confirmation for corrective actions."
-              registration={register("workflow.requireDualApproval")}
-            />
-            <div>
-              <Label htmlFor="workflow-escalation">
-                Auto-escalate unresolved after (hours)
-              </Label>
-              <Select
-                id="workflow-escalation"
-                {...register("workflow.autoEscalateHours", {
-                  valueAsNumber: true,
-                })}
-              >
-                {[2, 4, 6, 12, 24, 48, 72].map((hours) => (
-                  <option key={hours} value={hours}>
-                    {hours} hours
-                  </option>
-                ))}
-              </Select>
-              <FieldError
-                message={errors.workflow?.autoEscalateHours?.message}
-              />
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <div className="flex items-center gap-2.5">
-              <span className="flex h-7 w-7 items-center justify-center rounded-md border border-accent-500/20 bg-accent-500/[0.06] text-accent-300">
-                <SECTION_ICONS.application className="h-3.5 w-3.5" />
-              </span>
-              <div>
-                <CardTitle>Application</CardTitle>
-                <p className="mt-0.5 text-[10px] text-slate-500">
-                  Presentation preferences for the demo workspace
-                </p>
-              </div>
-            </div>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div>
-                <Label htmlFor="application-density">Table density</Label>
-                <Select
-                  id="application-density"
-                  {...register("application.density")}
-                >
-                  <option value="comfortable">Comfortable</option>
-                  <option value="compact">Compact</option>
-                </Select>
-              </div>
-              <div className="flex items-end">
-                <Badge variant="neutral" className="mb-1 h-9 px-3">
-                  <Monitor className="h-3 w-3" /> Desktop & mobile ready
-                </Badge>
-              </div>
-            </div>
-            <ToggleRow
-              label="Interface animations"
-              description="Enable page and panel transitions."
-              registration={register("application.animations")}
-            />
-          </CardContent>
-        </Card>
-
-        <Card className="xl:col-span-2">
-          <CardHeader>
-            <div className="flex items-center gap-2.5">
-              <span className="flex h-7 w-7 items-center justify-center rounded-md border border-white/[0.08] bg-white/[0.03] text-slate-300">
-                <Database className="h-3.5 w-3.5" />
-              </span>
-              <div>
-                <CardTitle>Demo data management</CardTitle>
-                <p className="mt-0.5 text-[10px] text-slate-500">
-                  Local persistence, export and restore controls
-                </p>
-              </div>
-            </div>
-            <Badge variant="accent">Synthetic data only</Badge>
-          </CardHeader>
-          <CardContent>
-            <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-              {[
-                { label: "Internal trades", value: state.internalTrades.length },
-                {
-                  label: "Broker confirmations",
-                  value: state.brokerConfirmations.length,
-                },
-                { label: "Documents", value: documentCount },
-                { label: "Audit events", value: state.auditLogs.length },
-              ].map((item) => (
-                <div
-                  key={item.label}
-                  className="rounded-lg border border-white/[0.06] bg-white/[0.02] px-3 py-2.5"
-                >
-                  <p className="text-[9px] uppercase tracking-wider text-slate-600">
-                    {item.label}
-                  </p>
-                  <p className="mt-1 font-mono text-lg font-semibold tabular-nums text-slate-100">
-                    {item.value}
-                  </p>
-                </div>
-              ))}
-            </div>
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-white/[0.06] bg-white/[0.015] px-3 py-3">
-              <div>
-                <p className="text-[11px] font-medium text-slate-300">
-                  State persisted in this browser
-                </p>
-                <p className="mt-0.5 text-[9px] text-slate-600">
-                  Key: tradesync-ai:demo-state:v2 · last audit event{" "}
-                  {state.auditLogs[0]
-                    ? formatDateTime(state.auditLogs[0].timestamp)
-                    : "not available"}
-                </p>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="md"
-                  onClick={exportSnapshot}
-                >
-                  <Download className="h-3.5 w-3.5" /> Export JSON
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="md"
-                  className="text-critical-400 hover:text-critical-300"
-                  onClick={() => setResetOpen(true)}
-                >
-                  <RotateCcw className="h-3.5 w-3.5" /> Reset demo
-                </Button>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/[0.06] bg-ink-900/60 px-4 py-3 xl:col-span-2">
-          <div className="flex items-center gap-2 text-[10px] text-slate-500">
-            <ShieldCheck className="h-3.5 w-3.5 text-positive-400/70" />
-            Configuration changes require reviewer authorization and are
-            appended to the audit log.
-          </div>
-          <div className="flex items-center gap-2">
-            <Button
-              type="button"
-              variant="ghost"
-              size="md"
-              onClick={() => reset(state.settings)}
-              disabled={!isDirty}
-            >
-              Discard changes
-            </Button>
-            <Button type="submit" variant="primary" size="md">
-              <Save className="h-3.5 w-3.5" /> Save configuration
-            </Button>
-          </div>
-        </div>
-      </form>
-
-      <Dialog
-        open={resetOpen}
-        onClose={() => setResetOpen(false)}
-        title="Reset demo workspace?"
-        description="This restores the seeded proof-of-concept dataset."
-        footer={
-          <>
-            <Button
-              variant="ghost"
-              size="md"
-              onClick={() => setResetOpen(false)}
-            >
-              Cancel
-            </Button>
-            <Button variant="danger" size="md" onClick={confirmReset}>
-              <RotateCcw className="h-3.5 w-3.5" /> Reset everything
-            </Button>
-          </>
-        }
-      >
-        <div className="space-y-3">
-          <div className="flex items-start gap-3 rounded-lg border border-critical-500/20 bg-critical-500/[0.04] p-3">
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-critical-400" />
-            <p className="text-[11px] leading-relaxed text-slate-400">
-              Any uploaded documents, manual matches, assignments, approvals,
-              resolutions and configuration changes made in this session will be
-              discarded. The seeded demo trades and confirmations will be
-              restored.
-            </p>
-          </div>
-          <p className="text-[10px] leading-relaxed text-slate-500">
-            This action cannot be undone. The reset itself is a local demo
-            operation and does not affect any external system.
-          </p>
-        </div>
-      </Dialog>
-    </div>
-  );
-}
 
 function ToggleRow({
   label,
   description,
-  registration,
+  checked,
+  onChange,
   icon,
 }: {
   label: string;
   description: string;
-  registration: UseFormRegisterReturn;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
   icon?: React.ReactNode;
 }) {
   return (
@@ -719,7 +65,8 @@ function ToggleRow({
         <input
           type="checkbox"
           className="peer sr-only"
-          {...registration}
+          checked={checked}
+          onChange={(event) => onChange(event.target.checked)}
         />
         <span
           className={cn(
@@ -734,5 +81,584 @@ function ToggleRow({
         />
       </span>
     </label>
+  );
+}
+
+function ReadOnlyStat({
+  label,
+  value,
+  sub,
+}: {
+  label: string;
+  value: string;
+  sub?: string;
+}) {
+  return (
+    <div className="rounded-lg border border-white/[0.06] bg-white/[0.02] px-3 py-2.5">
+      <p className="text-[9px] uppercase tracking-wider text-slate-600">
+        {label}
+      </p>
+      <p className="mt-1 font-mono text-base font-semibold tabular-nums text-slate-100">
+        {value}
+      </p>
+      {sub ? <p className="mt-0.5 text-[9px] text-slate-600">{sub}</p> : null}
+    </div>
+  );
+}
+
+export function SettingsPage() {
+  const { state, actions } = useApp();
+  const { toast } = useToast();
+  const [notifications, setNotifications] = useState<
+    AppSettings["notifications"]
+  >(state.settings.notifications);
+  const [application, setApplication] = useState<
+    AppSettings["application"]
+  >(state.settings.application);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const server = state.serverSettings;
+  const profile = state.settings.profile;
+
+  const isDirty = useMemo(
+    () =>
+      JSON.stringify(notifications) !==
+        JSON.stringify(state.settings.notifications) ||
+      JSON.stringify(application) !== JSON.stringify(state.settings.application),
+    [application, notifications, state.settings],
+  );
+
+  const savePreferences = () => {
+    actions.updatePreferences({ notifications, application });
+    toast({
+      title: "Browser preferences saved",
+      description:
+        "Notification and interface preferences are stored in this browser only.",
+      type: "success",
+    });
+  };
+
+  const discardPreferences = () => {
+    setNotifications(state.settings.notifications);
+    setApplication(state.settings.application);
+  };
+
+  const refreshServerConfig = async () => {
+    setRefreshing(true);
+    try {
+      await actions.refresh();
+      toast({
+        title: "Server configuration refreshed",
+        description:
+          "Matching tolerances, risk thresholds and workspace data were reloaded from the API.",
+        type: "success",
+      });
+    } catch (error) {
+      toast({
+        title: "Refresh failed",
+        description:
+          error instanceof Error ? error.message : "Could not reload settings.",
+        type: "error",
+      });
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
+  return (
+    <div>
+      <PageHeader
+        eyebrow="System configuration"
+        title="Settings"
+        description="Review server-controlled matching, risk and workflow configuration. Notification and presentation preferences are stored locally in this browser."
+        meta={
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge variant={isDirty ? "warning" : "success"}>
+              {isDirty ? (
+                <>
+                  <Info className="h-3 w-3" /> Unsaved browser preferences
+                </>
+              ) : (
+                <>
+                  <CheckCircle2 className="h-3 w-3" /> Preferences in sync
+                </>
+              )}
+            </Badge>
+            <Badge variant="neutral">
+              Server engine {server?.matching_engine_version ?? "not loaded"}
+            </Badge>
+          </div>
+        }
+        actions={
+          <>
+            <Button
+              variant="secondary"
+              size="md"
+              type="button"
+              onClick={() => void refreshServerConfig()}
+              loading={refreshing}
+            >
+              <RefreshCcw className="h-3.5 w-3.5" /> Refresh
+            </Button>
+            <Button
+              variant="ghost"
+              size="md"
+              type="button"
+              onClick={discardPreferences}
+              disabled={!isDirty}
+            >
+              <RotateCcw className="h-3.5 w-3.5" /> Discard
+            </Button>
+            <Button
+              variant="primary"
+              size="md"
+              type="button"
+              onClick={savePreferences}
+              disabled={!isDirty}
+            >
+              <Save className="h-3.5 w-3.5" /> Save preferences
+            </Button>
+          </>
+        }
+      />
+
+      <div className="mb-4 flex items-start gap-2 rounded-xl border border-accent-500/15 bg-accent-500/[0.04] px-4 py-3">
+        <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent-300/80" />
+        <p className="text-[10px] leading-relaxed text-slate-400">
+          Matching tolerances, risk thresholds, dual-approval policy, upload
+          limits and FX rates are configured by the backend environment and are
+          read-only here. Changes require a backend administrator deployment.
+        </p>
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <div className="flex items-center gap-2.5">
+              <span className="flex h-7 w-7 items-center justify-center rounded-md border border-accent-500/20 bg-accent-500/[0.06] text-accent-300">
+                <UserRound className="h-3.5 w-3.5" />
+              </span>
+              <div>
+                <CardTitle>Account profile</CardTitle>
+                <p className="mt-0.5 text-[10px] text-slate-500">
+                  Authenticated API identity used to stamp approvals and audit
+                  records
+                </p>
+              </div>
+            </div>
+            <Badge variant="outline" className="text-[9px] uppercase">
+              Read-only
+            </Badge>
+          </CardHeader>
+          <CardContent className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="rounded-lg border border-white/[0.06] bg-white/[0.02] px-3 py-2.5">
+              <p className="text-[9px] uppercase tracking-wider text-slate-600">
+                Full name
+              </p>
+              <p className="mt-1 text-xs text-slate-200">{profile.name || "—"}</p>
+            </div>
+            <div className="rounded-lg border border-white/[0.06] bg-white/[0.02] px-3 py-2.5">
+              <p className="text-[9px] uppercase tracking-wider text-slate-600">
+                Email
+              </p>
+              <p className="mt-1 truncate text-xs text-slate-200">
+                {profile.email || "—"}
+              </p>
+            </div>
+            <div className="rounded-lg border border-white/[0.06] bg-white/[0.02] px-3 py-2.5">
+              <p className="text-[9px] uppercase tracking-wider text-slate-600">
+                Role
+              </p>
+              <p className="mt-1 text-xs text-slate-200">
+                {ROLE_LABELS[profile.role] ?? profile.role}
+              </p>
+            </div>
+            <div className="rounded-lg border border-white/[0.06] bg-white/[0.02] px-3 py-2.5">
+              <p className="text-[9px] uppercase tracking-wider text-slate-600">
+                Session
+              </p>
+              <p className="mt-1 flex items-center gap-1.5 text-xs text-slate-200">
+                <span className="h-1.5 w-1.5 rounded-full bg-positive-400" />
+                JWT bearer session
+              </p>
+            </div>
+            <div className="sm:col-span-2 flex items-start gap-2 rounded-lg border border-white/[0.06] bg-white/[0.02] px-3 py-2.5">
+              <Info className="mt-0.5 h-3 w-3 shrink-0 text-slate-500" />
+              <p className="text-[10px] leading-relaxed text-slate-500">
+                Profile editing is not exposed by the API. Sign in with an
+                administrator-provisioned account for elevated roles such as
+                operations manager.
+              </p>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <div className="flex items-center gap-2.5">
+              <span className="flex h-7 w-7 items-center justify-center rounded-md border border-accent-500/20 bg-accent-500/[0.06] text-accent-300">
+                <Bell className="h-3.5 w-3.5" />
+              </span>
+              <div>
+                <CardTitle>Browser preferences</CardTitle>
+                <p className="mt-0.5 text-[10px] text-slate-500">
+                  Local alert routing and interface options for this browser
+                </p>
+              </div>
+            </div>
+            <Badge variant="neutral" className="text-[9px] uppercase">
+              Local only
+            </Badge>
+          </CardHeader>
+          <CardContent className="space-y-1">
+            <ToggleRow
+              label="Exception alerts"
+              description="Notify when an exception is created or escalated."
+              checked={notifications.exceptionAlerts}
+              onChange={(checked) =>
+                setNotifications((current) => ({
+                  ...current,
+                  exceptionAlerts: checked,
+                }))
+              }
+            />
+            <ToggleRow
+              label="Document processing"
+              description="Notify when document extraction completes."
+              checked={notifications.documentProcessing}
+              onChange={(checked) =>
+                setNotifications((current) => ({
+                  ...current,
+                  documentProcessing: checked,
+                }))
+              }
+            />
+            <ToggleRow
+              label="Daily digest"
+              description="Receive an end-of-day reconciliation summary."
+              checked={notifications.dailyDigest}
+              onChange={(checked) =>
+                setNotifications((current) => ({
+                  ...current,
+                  dailyDigest: checked,
+                }))
+              }
+            />
+            <div className="my-2 h-px bg-white/[0.05]" />
+            <ToggleRow
+              label="Email delivery"
+              description="Route the above alerts to the reviewer mailbox."
+              checked={notifications.email}
+              onChange={(checked) =>
+                setNotifications((current) => ({
+                  ...current,
+                  email: checked,
+                }))
+              }
+              icon={<Mail className="h-3 w-3" />}
+            />
+            <ToggleRow
+              label="Desktop delivery"
+              description="Show in-app notifications for new events."
+              checked={notifications.desktop}
+              onChange={(checked) =>
+                setNotifications((current) => ({
+                  ...current,
+                  desktop: checked,
+                }))
+              }
+              icon={<Monitor className="h-3 w-3" />}
+            />
+            <div className="my-2 h-px bg-white/[0.05]" />
+            <div className="flex items-center justify-between gap-3 px-1 py-2">
+              <div>
+                <p className="text-[11px] font-medium text-slate-300">
+                  Reduced motion
+                </p>
+                <p className="mt-0.5 text-[9px] text-slate-500">
+                  Disable page and panel transitions in this browser.
+                </p>
+              </div>
+              <div className="flex overflow-hidden rounded-md border border-white/[0.08]">
+                {(
+                  [
+                    { value: true, label: "Animations" },
+                    { value: false, label: "Reduced" },
+                  ] as const
+                ).map((option) => (
+                  <button
+                    key={String(option.value)}
+                    type="button"
+                    onClick={() =>
+                      setApplication((current) => ({
+                        ...current,
+                        animations: option.value,
+                      }))
+                    }
+                    className={cn(
+                      "px-2.5 py-1.5 text-[10px] font-medium transition",
+                      application.animations === option.value
+                        ? "bg-accent-500/15 text-accent-200"
+                        : "text-slate-500 hover:text-slate-300",
+                    )}
+                  >
+                    {option.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <div className="flex items-center gap-2.5">
+              <span className="flex h-7 w-7 items-center justify-center rounded-md border border-accent-500/20 bg-accent-500/[0.06] text-accent-300">
+                <SlidersHorizontal className="h-3.5 w-3.5" />
+              </span>
+              <div>
+                <CardTitle>Matching tolerances</CardTitle>
+                <p className="mt-0.5 text-[10px] text-slate-500">
+                  Variances absorbed before an exception is raised
+                </p>
+              </div>
+            </div>
+            <Badge variant="outline" className="text-[9px] uppercase">
+              Server config
+            </Badge>
+          </CardHeader>
+          <CardContent>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <ReadOnlyStat
+                label="Price variance"
+                value={`${toNumber(server?.matching_tolerances.price_pct, 0)}%`}
+              />
+              <ReadOnlyStat
+                label="Quantity units"
+                value={String(
+                  toNumber(server?.matching_tolerances.quantity_units, 0),
+                )}
+              />
+              <ReadOnlyStat
+                label="Settlement days"
+                value={String(
+                  server?.matching_tolerances.settlement_days ?? "—",
+                )}
+              />
+              <ReadOnlyStat
+                label="Trade date days"
+                value={String(
+                  server?.matching_tolerances.trade_date_days ?? "—",
+                )}
+              />
+            </div>
+            <div className="mt-3 flex items-start gap-2 rounded-lg border border-white/[0.06] bg-white/[0.02] px-3 py-2.5">
+              <Info className="mt-0.5 h-3 w-3 shrink-0 text-slate-500" />
+              <p className="text-[10px] leading-relaxed text-slate-500">
+                Matching engine {server?.matching_engine_version ?? "—"} applies
+                these tolerances to new match runs. Existing exceptions remain
+                in the queue until resolved by a reviewer.
+              </p>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <div className="flex items-center gap-2.5">
+              <span className="flex h-7 w-7 items-center justify-center rounded-md border border-critical-500/20 bg-critical-500/[0.06] text-critical-400">
+                <Gauge className="h-3.5 w-3.5" />
+              </span>
+              <div>
+                <CardTitle>Risk and workflow policy</CardTitle>
+                <p className="mt-0.5 text-[10px] text-slate-500">
+                  Severity bands, approvals and upload limits
+                </p>
+              </div>
+            </div>
+            <Badge variant="outline" className="text-[9px] uppercase">
+              Server config
+            </Badge>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <div className="grid grid-cols-2 gap-3">
+              <ReadOnlyStat
+                label="High-risk at score"
+                value={String(server?.risk_thresholds.high ?? "—")}
+              />
+              <ReadOnlyStat
+                label="Critical at score"
+                value={String(server?.risk_thresholds.critical ?? "—")}
+              />
+            </div>
+            <div className="flex items-center justify-between rounded-lg border border-white/[0.06] bg-white/[0.02] px-3 py-2.5">
+              <div className="flex items-center gap-2">
+                <Workflow className="h-3.5 w-3.5 text-accent-300/80" />
+                <div>
+                  <p className="text-[11px] font-medium text-slate-300">
+                    Dual approval required
+                  </p>
+                  <p className="mt-0.5 text-[9px] text-slate-500">
+                    Requires an approver with a distinct role before enforcement
+                    actions.
+                  </p>
+                </div>
+              </div>
+              <Badge
+                variant={
+                  server?.require_dual_approval ? "accent" : "neutral"
+                }
+              >
+                {server?.require_dual_approval ? "Enabled" : "Disabled"}
+              </Badge>
+            </div>
+            <div className="flex items-center justify-between rounded-lg border border-white/[0.06] bg-white/[0.02] px-3 py-2.5">
+              <div className="flex items-center gap-2">
+                <Database className="h-3.5 w-3.5 text-accent-300/80" />
+                <div>
+                  <p className="text-[11px] font-medium text-slate-300">
+                    Maximum upload size
+                  </p>
+                  <p className="mt-0.5 text-[9px] text-slate-500">
+                    Enforced by the document upload endpoint.
+                  </p>
+                </div>
+              </div>
+              <span className="font-mono text-xs text-slate-200">
+                {server?.max_upload_size_mb ?? "—"} MB
+              </span>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <div className="flex items-center gap-2.5">
+              <span className="flex h-7 w-7 items-center justify-center rounded-md border border-accent-500/20 bg-accent-500/[0.06] text-accent-300">
+                <ShieldCheck className="h-3.5 w-3.5" />
+              </span>
+              <div>
+                <CardTitle>FX rates to USD</CardTitle>
+                <p className="mt-0.5 text-[10px] text-slate-500">
+                  Used for exposure and notional conversion
+                </p>
+              </div>
+            </div>
+            <Badge variant="outline" className="text-[9px] uppercase">
+              Server config
+            </Badge>
+          </CardHeader>
+          <CardContent>
+            {server ? (
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                {Object.entries(server.fx_rates).map(([currency, rate]) => (
+                  <div
+                    key={currency}
+                    className="flex items-center justify-between rounded-lg border border-white/[0.06] bg-white/[0.02] px-3 py-2"
+                  >
+                    <span className="font-mono text-[11px] text-slate-300">
+                      {currency}
+                    </span>
+                    <span className="font-mono text-[11px] tabular-nums text-slate-400">
+                      {rate}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-[11px] text-slate-500">
+                FX rates are not available.
+              </p>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <div className="flex items-center gap-2.5">
+              <span className="flex h-7 w-7 items-center justify-center rounded-md border border-accent-500/20 bg-accent-500/[0.06] text-accent-300">
+                <Users className="h-3.5 w-3.5" />
+              </span>
+              <div>
+                <CardTitle>Workspace users</CardTitle>
+                <p className="mt-0.5 text-[10px] text-slate-500">
+                  Accounts available for reviewer assignment and approval
+                </p>
+              </div>
+            </div>
+            <span className="text-[10px] text-slate-500">
+              {state.users.length} account{state.users.length === 1 ? "" : "s"}
+            </span>
+          </CardHeader>
+          <CardContent className="space-y-1.5">
+            {state.users.length === 0 ? (
+              <p className="text-[11px] text-slate-500">
+                No users were returned by the API.
+              </p>
+            ) : (
+              state.users.map((user) => (
+                <div
+                  key={user.id}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/[0.06] bg-white/[0.02] px-3 py-2"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate text-[11px] font-medium text-slate-200">
+                      {user.full_name}
+                      {user.id === state.currentUser?.id ? (
+                        <span className="ml-1.5 text-[9px] font-normal text-accent-300">
+                          you
+                        </span>
+                      ) : null}
+                    </p>
+                    <p className="truncate text-[9px] text-slate-500">
+                      {user.email} · registered {formatDateTime(user.created_at)}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <Badge variant="neutral" className="text-[9px] uppercase">
+                      {ROLE_LABELS[user.role] ?? user.role}
+                    </Badge>
+                    <Badge
+                      variant={user.is_active ? "success" : "neutral"}
+                      className="text-[9px] uppercase"
+                    >
+                      {user.is_active ? "Active" : "Inactive"}
+                    </Badge>
+                  </div>
+                </div>
+              ))
+            )}
+          </CardContent>
+        </Card>
+      </div>
+
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/[0.06] bg-ink-900/60 px-4 py-3">
+        <div className="flex items-center gap-2 text-[10px] text-slate-500">
+          <ShieldCheck className="h-3.5 w-3.5 text-positive-400/70" />
+          Server configuration is loaded from the authenticated API. Browser
+          preferences never leave this device.
+        </div>
+        <div className="flex items-center gap-2">
+          <Button
+            type="button"
+            variant="ghost"
+            size="md"
+            onClick={discardPreferences}
+            disabled={!isDirty}
+          >
+            Discard changes
+          </Button>
+          <Button
+            type="button"
+            variant="primary"
+            size="md"
+            onClick={savePreferences}
+            disabled={!isDirty}
+          >
+            <Save className="h-3.5 w-3.5" /> Save preferences
+          </Button>
+        </div>
+      </div>
+    </div>
   );
 }

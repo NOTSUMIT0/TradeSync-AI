@@ -26,14 +26,12 @@ import {
   formatUsdCompact,
   toUsd,
 } from "@/lib/utils";
-import { usePageReady } from "@/lib/usePageReady";
 import { PageHeader } from "@/components/common/PageHeader";
 import { Button, buttonStyles } from "@/components/ui/button";
 import { DataTable } from "@/components/ui/data-table";
 import { Input, Label, Select } from "@/components/ui/input";
 import { Dialog } from "@/components/ui/dialog";
 import { Tabs } from "@/components/ui/tabs";
-import { TableSkeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -50,7 +48,11 @@ const STEPS: { status: ConfirmationStatus; label: string }[] = [
 export function ConfirmationsPage() {
   const { state, actions } = useApp();
   const { toast } = useToast();
-  const ready = usePageReady();
+  const currentRole = state.currentUser?.role;
+  const canApprove =
+    currentRole === "admin" || currentRole === "ops_manager";
+  const canGenerate =
+    canApprove || currentRole === "analyst";
 
   const confirmations = useMemo(() => getConfirmationViews(state), [state]);
   const [tab, setTab] = useState<"all" | ConfirmationStatus>("all");
@@ -92,7 +94,7 @@ export function ConfirmationsPage() {
         item.trade.counterparty,
         item.trade.instrument.name,
         item.trade.instrument.ticker,
-        item.confirmation.confirmationRef,
+        item.confirmation?.confirmationRef ?? item.confirmationReference ?? "",
         item.approvedBy ?? "",
       ]
         .join(" ")
@@ -107,60 +109,88 @@ export function ConfirmationsPage() {
     setApprovalNote("");
   };
 
-  const confirmApproval = () => {
+  const confirmApproval = async () => {
     if (!approving || !approvalChecked) return;
-    actions.approveConfirmation(
-      approving.trade.id,
-      state.settings.profile.name,
-    );
-    toast({
-      title: "Confirmation approved",
-      description: `${approving.trade.tradeId} is approved and ready for generation.`,
-      type: "success",
-    });
-    setApproving(null);
+    try {
+      await actions.approveConfirmation(
+        approving.id,
+        approvalNote.trim() || undefined,
+      );
+      toast({
+        title: "Confirmation approved",
+        description: `${approving.trade.tradeId} is approved and ready for generation.`,
+        type: "success",
+      });
+      setApproving(null);
+    } catch (error) {
+      toast({
+        title: "Approval failed",
+        description:
+          error instanceof Error
+            ? error.message
+            : "The server rejected the approval.",
+        type: "error",
+      });
+    }
   };
 
-  const generate = (confirmation: ConfirmationView) => {
-    actions.generateConfirmation(confirmation.trade.id);
-    toast({
-      title: "Confirmation generated",
-      description: `Advice for ${confirmation.trade.tradeId} is ready for counterparty dispatch.`,
-      type: "success",
-    });
+  const generate = async (confirmation: ConfirmationView) => {
+    try {
+      await actions.generateConfirmation(confirmation.id);
+      toast({
+        title: "Confirmation generated",
+        description: `Advice for ${confirmation.trade.tradeId} is ready for counterparty dispatch.`,
+        type: "success",
+      });
+    } catch (error) {
+      toast({
+        title: "Generation failed",
+        description:
+          error instanceof Error
+            ? error.message
+            : "The server rejected the generation request.",
+        type: "error",
+      });
+    }
   };
 
   const downloadAdvice = (confirmation: ConfirmationView) => {
-    const lines = [
-      "TRADESYNC AI — CONFIRMATION ADVICE",
-      "==================================",
-      `Reference: CONF-${confirmation.trade.tradeId}`,
-      `Status: ${confirmation.status.replace("_", " ").toUpperCase()}`,
-      "",
-      `Counterparty: ${confirmation.trade.counterparty}`,
-      `Instrument: ${confirmation.trade.instrument.name} (${confirmation.trade.instrument.ticker})`,
-      `ISIN: ${confirmation.trade.instrument.isin}`,
-      `Side: ${confirmation.trade.transactionType}`,
-      `Quantity: ${confirmation.trade.quantity.toLocaleString()}`,
-      `Price: ${formatMoney(confirmation.trade.price, confirmation.trade.currency, { decimals: 4 })}`,
-      `Trade date: ${formatDate(confirmation.trade.tradeDate)}`,
-      `Settlement: ${formatDate(confirmation.trade.settlementDate)}`,
-      `Currency: ${confirmation.trade.currency}`,
-      `Notional (USD): ${formatUsdCompact(toUsd(confirmation.trade.quantity * confirmation.trade.price, confirmation.trade.currency))}`,
-      "",
-      `Approved by: ${confirmation.approvedBy ?? "—"}`,
-      `Approved at: ${confirmation.approvedAt ? formatDateTime(confirmation.approvedAt) : "—"}`,
-      `Generated at: ${confirmation.generatedAt ? formatDateTime(confirmation.generatedAt) : "—"}`,
-      "",
-      "Synthetic demonstration document. Not valid for settlement.",
-    ];
+    const lines = confirmation.content
+      ? [
+          confirmation.content,
+          "",
+          `Approved by: ${confirmation.approvedBy ?? "—"}`,
+          `Approved at: ${confirmation.approvedAt ? formatDateTime(confirmation.approvedAt) : "—"}`,
+          `Generated at: ${confirmation.generatedAt ? formatDateTime(confirmation.generatedAt) : "—"}`,
+        ]
+      : [
+          "TRADESYNC AI — CONFIRMATION ADVICE",
+          "==================================",
+          `Reference: ${confirmation.confirmationReference ?? confirmation.trade.tradeId}`,
+          `Status: ${confirmation.status.replace("_", " ").toUpperCase()}`,
+          "",
+          `Counterparty: ${confirmation.trade.counterparty}`,
+          `Instrument: ${confirmation.trade.instrument.name} (${confirmation.trade.instrument.ticker})`,
+          `ISIN: ${confirmation.trade.instrument.isin}`,
+          `Side: ${confirmation.trade.transactionType}`,
+          `Quantity: ${confirmation.trade.quantity.toLocaleString()}`,
+          `Price: ${formatMoney(confirmation.trade.price, confirmation.trade.currency, { decimals: 4 })}`,
+          `Trade date: ${formatDate(confirmation.trade.tradeDate)}`,
+          `Settlement: ${formatDate(confirmation.trade.settlementDate)}`,
+          `Currency: ${confirmation.trade.currency}`,
+          `Notional (USD): ${formatUsdCompact(toUsd(confirmation.trade.quantity * confirmation.trade.price, confirmation.trade.currency))}`,
+          "",
+          `Approved by: ${confirmation.approvedBy ?? "—"}`,
+          `Approved at: ${confirmation.approvedAt ? formatDateTime(confirmation.approvedAt) : "—"}`,
+          `Generated at: ${confirmation.generatedAt ? formatDateTime(confirmation.generatedAt) : "—"}`,
+        ];
     const blob = new Blob([lines.join("\r\n")], {
       type: "text/plain;charset=utf-8",
     });
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement("a");
     anchor.href = url;
-    anchor.download = `CONF-${confirmation.trade.tradeId}.txt`;
+    anchor.download = `${confirmation.confirmationReference ?? `confirmation-${confirmation.trade.tradeId}`}.txt`;
     anchor.click();
     URL.revokeObjectURL(url);
     toast({
@@ -182,7 +212,9 @@ export function ConfirmationsPage() {
               {row.original.trade.tradeId}
             </p>
             <p className="mt-0.5 font-mono text-[9px] text-slate-600">
-              {row.original.confirmation.confirmationRef}
+              {row.original.confirmation?.confirmationRef ??
+                row.original.confirmationReference ??
+                "Pending reference"}
             </p>
           </div>
         ),
@@ -227,9 +259,12 @@ export function ConfirmationsPage() {
       {
         id: "confidence",
         header: "Match",
-        accessorFn: (row) => row.match.confidence,
+        accessorFn: (row) => row.match?.confidence ?? -1,
         cell: ({ row }) => (
-          <ConfidencePill value={row.original.match.confidence} size="sm" />
+          <ConfidencePill
+            value={row.original.match?.confidence ?? null}
+            size="sm"
+          />
         ),
       },
       {
@@ -287,6 +322,12 @@ export function ConfirmationsPage() {
               <Button
                 variant="secondary"
                 size="sm"
+                disabled={!canApprove}
+                title={
+                  canApprove
+                    ? "Approve confirmation"
+                    : "Operations manager or administrator required"
+                }
                 onClick={(event) => {
                   event.stopPropagation();
                   openApproval(row.original);
@@ -299,9 +340,15 @@ export function ConfirmationsPage() {
               <Button
                 variant="primary"
                 size="sm"
+                disabled={!canGenerate}
+                title={
+                  canGenerate
+                    ? "Generate advice"
+                    : "Reviewer role required"
+                }
                 onClick={(event) => {
                   event.stopPropagation();
-                  generate(row.original);
+                  void generate(row.original);
                 }}
               >
                 <Stamp className="h-3 w-3" /> Generate
@@ -336,8 +383,7 @@ export function ConfirmationsPage() {
         ),
       },
     ],
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [state.settings.profile.name],
+    [canApprove, canGenerate],
   );
 
   return (
@@ -445,19 +491,15 @@ export function ConfirmationsPage() {
       </div>
 
       <div className="overflow-hidden rounded-xl border border-white/[0.06] bg-ink-900/60 shadow-card">
-        {!ready ? (
-          <TableSkeleton rows={7} />
-        ) : (
-          <DataTable
-            columns={columns}
-            data={filtered}
-            pageSize={10}
-            initialSort={[{ id: "settlement", desc: false }]}
-            onRowClick={(row) => setPreview(row)}
-            getRowId={(row) => row.trade.id}
-            emptyMessage="No matched confirmations in this stage."
-          />
-        )}
+        <DataTable
+          columns={columns}
+          data={filtered}
+          pageSize={10}
+          initialSort={[{ id: "settlement", desc: false }]}
+          onRowClick={(row) => setPreview(row)}
+          getRowId={(row) => row.id}
+          emptyMessage="No matched confirmations in this stage."
+        />
       </div>
 
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[10px] text-slate-600">
@@ -501,6 +543,7 @@ export function ConfirmationsPage() {
                   <Button
                     variant="primary"
                     size="md"
+                    disabled={!canApprove}
                     onClick={() => {
                       const item = preview;
                       setPreview(null);
@@ -513,8 +556,9 @@ export function ConfirmationsPage() {
                   <Button
                     variant="primary"
                     size="md"
+                    disabled={!canGenerate}
                     onClick={() => {
-                      generate(preview);
+                      void generate(preview);
                       setPreview(null);
                     }}
                   >
@@ -555,7 +599,7 @@ export function ConfirmationsPage() {
               variant="primary"
               size="md"
               disabled={!approvalChecked}
-              onClick={confirmApproval}
+              onClick={() => void confirmApproval()}
             >
               <CheckCheck className="h-3.5 w-3.5" /> Approve confirmation
             </Button>
@@ -582,9 +626,13 @@ export function ConfirmationsPage() {
                 <div>
                   <p className="text-slate-600">Match confidence</p>
                   <p className="mt-0.5 text-positive-400">
-                    {approving.match.confidence}% ·{" "}
-                    {approving.match.fields.filter((field) => field.status === "match").length}
-                    /{approving.match.fields.length} fields aligned
+                    {approving.match
+                      ? `${approving.match.confidence}% · ${
+                          approving.match.fields.filter(
+                            (field) => field.status === "match",
+                          ).length
+                        }/${approving.match.fields.length} fields aligned`
+                      : "No match result linked"}
                   </p>
                 </div>
                 <div>
@@ -616,9 +664,7 @@ export function ConfirmationsPage() {
                 I have reviewed the matched terms and authorize this confirmation
                 for generation. This approval is recorded under{" "}
                 {state.settings.profile.name}.
-                {state.settings.workflow.requireDualApproval
-                  ? " The dual-approval policy has been observed for this demo action."
-                  : ""}
+
               </span>
             </label>
           </div>
@@ -707,8 +753,11 @@ function ConfirmationDocument({ confirmation }: { confirmation: ConfirmationView
             Confirmation advice
           </p>
           <p className="mt-0.5 font-mono text-[9px] text-slate-500">
-            CONF-{confirmation.trade.tradeId} ·{" "}
-            {confirmation.confirmation.confirmationRef}
+            {confirmation.confirmationReference ??
+              `CONF-${confirmation.trade.tradeId}`}
+            {confirmation.confirmation?.confirmationRef
+              ? ` · broker ${confirmation.confirmation.confirmationRef}`
+              : ""}
           </p>
         </div>
         <div
@@ -775,7 +824,10 @@ function ConfirmationDocument({ confirmation }: { confirmation: ConfirmationView
                 ),
               ),
             ],
-            ["Match confidence", `${confirmation.match.confidence}%`],
+            [
+              "Match confidence",
+              confirmation.match ? `${confirmation.match.confidence}%` : "—",
+            ],
             ["Trade desk", confirmation.trade.desk],
           ].map(([label, value]) => (
             <div key={label}>
@@ -789,6 +841,17 @@ function ConfirmationDocument({ confirmation }: { confirmation: ConfirmationView
           ))}
         </div>
       </div>
+
+      {confirmation.content ? (
+        <div className="border-t border-slate-300/80 px-6 py-4">
+          <p className="text-[7px] uppercase tracking-wider text-slate-500">
+            Generated confirmation content
+          </p>
+          <pre className="mt-2 whitespace-pre-wrap font-mono text-[9px] leading-relaxed text-slate-700">
+            {confirmation.content}
+          </pre>
+        </div>
+      ) : null}
 
       <div className="flex items-end justify-between border-t border-slate-300/80 px-6 py-4">
         <div>
@@ -814,13 +877,13 @@ function ConfirmationDocument({ confirmation }: { confirmation: ConfirmationView
               : "Not generated"}
           </p>
           <p className="mt-0.5 text-[8px] text-slate-500">
-            Synthetic document · PoC
+            Server-generated confirmation
           </p>
         </div>
       </div>
       <div className="border-t border-slate-300/80 bg-slate-200/40 px-6 py-2 text-center text-[7px] text-slate-500">
-        TradeSync AI demonstration confirmation. Not valid for settlement or
-        clearing.
+        TradeSync AI confirmation advice · Generated from the internal book of
+        record.
       </div>
     </div>
   );

@@ -14,7 +14,11 @@ import {
   Sparkles,
 } from "lucide-react";
 import { useApp } from "@/store/AppStore";
-import { getExceptionViews, getTradeRow } from "@/lib/selectors";
+import {
+  getExceptionViews,
+  getTradeRow,
+  toExtractedRecordView,
+} from "@/lib/selectors";
 import {
   cn,
   formatDate,
@@ -25,7 +29,6 @@ import {
   formatUsdCompact,
   toUsd,
 } from "@/lib/utils";
-import { usePageReady } from "@/lib/usePageReady";
 import { PageHeader } from "@/components/common/PageHeader";
 import { Button, buttonStyles } from "@/components/ui/button";
 import {
@@ -35,7 +38,6 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Tabs } from "@/components/ui/tabs";
-import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
 import {
   ConfidencePill,
@@ -52,7 +54,6 @@ export function TradeDetailPage() {
   const { state } = useApp();
   const navigate = useNavigate();
   const { toast } = useToast();
-  const ready = usePageReady(220);
   const [tab, setTab] = useState<"comparison" | "extraction" | "audit">(
     "comparison",
   );
@@ -70,22 +71,12 @@ export function TradeDetailPage() {
         : undefined,
     [row, state],
   );
-
-  if (!ready) {
-    return (
-      <div className="space-y-4">
-        <Skeleton className="h-5 w-32" />
-        <Skeleton className="h-8 w-72" />
-        <Skeleton className="h-3 w-full max-w-xl" />
-        <div className="grid gap-4 lg:grid-cols-3">
-          <Skeleton className="h-64" />
-          <Skeleton className="h-64" />
-          <Skeleton className="h-64" />
-        </div>
-        <Skeleton className="h-80 w-full" />
-      </div>
-    );
-  }
+  const extractedRecord = useMemo(() => {
+    const recordId = row?.confirmation?.extractedRecordId;
+    if (!recordId) return undefined;
+    const raw = state.extractedRecords.find((item) => item.id === recordId);
+    return raw ? toExtractedRecordView(raw, state) : undefined;
+  }, [row, state]);
 
   if (!row) {
     return (
@@ -93,7 +84,7 @@ export function TradeDetailPage() {
         <div className="text-center">
           <p className="text-sm font-medium text-slate-200">Trade not found</p>
           <p className="mt-1 text-xs text-slate-500">
-            The trade reference may have been reset with the demo dataset.
+            This trade is not present in the current workspace.
           </p>
           <Link
             to="/trades"
@@ -111,7 +102,9 @@ export function TradeDetailPage() {
   const match = row.match;
   const tradeAudit = state.auditLogs.filter(
     (event) =>
-      event.tradeId === trade.tradeId || event.description.includes(trade.tradeId),
+      event.tradeUuid === trade.id ||
+      event.tradeId === trade.tradeId ||
+      event.description.includes(trade.tradeId),
   );
   const fields = match?.fields ?? [];
 
@@ -453,41 +446,30 @@ export function TradeDetailPage() {
             <CardHeader>
               <CardTitle>Extracted confirmation fields</CardTitle>
               <span className="text-[9px] uppercase tracking-wider text-slate-600">
-                Simulated extraction
+                AI extraction output
               </span>
             </CardHeader>
-            {confirmation ? (
+            {confirmation && extractedRecord ? (
               <div className="grid grid-cols-1 gap-px bg-white/[0.04] sm:grid-cols-2">
-                {[
-                  ["Trade reference", confirmation.tradeId, 99],
-                  ["Instrument", confirmation.instrument.name, 96],
-                  ["ISIN", confirmation.instrument.isin, 94],
-                  ["Counterparty", confirmation.counterparty, 93],
-                  ["Quantity", formatNumber(confirmation.quantity), confirmation.quantity ? 95 : 0],
-                  ["Price", formatMoney(confirmation.price, confirmation.currency, { decimals: 4 }), 97],
-                  ["Trade date", formatDate(confirmation.tradeDate), 98],
-                  ["Settlement date", formatDate(confirmation.settlementDate), 96],
-                  ["Currency", confirmation.currency, 99],
-                  ["Transaction type", confirmation.transactionType, 99],
-                ].map(([label, value, confidence]) => (
-                  <div key={String(label)} className="bg-ink-900 px-5 py-3">
+                {extractedRecord.fields.map((field) => (
+                  <div key={field.label} className="bg-ink-900 px-5 py-3">
                     <p className="text-[9px] uppercase tracking-wider text-slate-600">
-                      {label}
+                      {field.label}
                     </p>
                     <div className="mt-1 flex items-center justify-between gap-2">
-                      <p className="font-mono text-[11px] text-slate-200">
-                        {value || "Not extracted"}
+                      <p className="truncate font-mono text-[11px] text-slate-200">
+                        {field.value}
                       </p>
-                      {Number(confidence) > 0 ? (
+                      {field.value !== "Not extracted" && field.confidence > 0 ? (
                         <span
                           className={cn(
                             "font-mono text-[9px]",
-                            Number(confidence) >= 90
+                            field.confidence >= 90
                               ? "text-positive-400"
                               : "text-caution-400",
                           )}
                         >
-                          {confidence}%
+                          {Math.round(field.confidence)}%
                         </span>
                       ) : (
                         <span className="font-mono text-[9px] text-critical-400">
@@ -497,6 +479,18 @@ export function TradeDetailPage() {
                     </div>
                   </div>
                 ))}
+                {extractedRecord.validationErrors.length > 0 ? (
+                  <div className="bg-ink-900 px-5 py-3 sm:col-span-2">
+                    <p className="text-[9px] uppercase tracking-wider text-critical-400">
+                      Validation issues
+                    </p>
+                    <ul className="mt-1 space-y-0.5 text-[10px] text-slate-400">
+                      {extractedRecord.validationErrors.map((issue) => (
+                        <li key={issue}>• {issue}</li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : null}
               </div>
             ) : (
               <EmptyState

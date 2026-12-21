@@ -3,6 +3,7 @@ import { Link, useLocation } from "react-router-dom";
 import {
   Bell,
   ChevronDown,
+  LogOut,
   Menu,
   Search,
   Settings2,
@@ -42,6 +43,7 @@ interface TopbarProps {
   onOpenSidebar: () => void;
   onMarkNotificationRead: (id: string) => void;
   onMarkAllRead: () => void;
+  onLogout: () => void;
 }
 
 export function Topbar({
@@ -49,6 +51,7 @@ export function Topbar({
   onOpenSidebar,
   onMarkNotificationRead,
   onMarkAllRead,
+  onLogout,
 }: TopbarProps) {
   const location = useLocation();
   const meta = getPageMeta(location.pathname);
@@ -101,7 +104,7 @@ export function Topbar({
             Matching engine live
           </span>
           <span className="border-l border-white/[0.08] pl-2 font-mono text-[9px] text-slate-600">
-            {state.brokerConfirmations.length} docs
+            {state.documents.length} docs
           </span>
         </div>
 
@@ -164,7 +167,7 @@ export function Topbar({
                 {state.settings.profile.role}
               </Badge>
               <Badge variant="neutral" className="text-[9px] uppercase">
-                Demo session
+                API session
               </Badge>
             </div>
           </div>
@@ -188,11 +191,18 @@ export function Topbar({
             >
               <Scale className="h-3.5 w-3.5 text-slate-500" /> Audit history
             </Link>
+            <button
+              type="button"
+              onClick={onLogout}
+              className="flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-xs text-slate-300 transition hover:bg-white/[0.05] hover:text-white"
+            >
+              <LogOut className="h-3.5 w-3.5 text-slate-500" /> Sign out
+            </button>
           </div>
           <div className="border-t border-white/[0.06] px-2.5 py-2">
             <p className="text-[9px] leading-relaxed text-slate-600">
-              Synthetic financial records · PoC environment. No live trading
-              data is processed.
+              Connected to the TradeSync API. Actions are recorded in the
+              server audit trail.
             </p>
           </div>
         </Dropdown>

@@ -16,6 +16,7 @@ import {
 import { useApp } from "@/store/AppStore";
 import type { ExceptionView } from "@/types";
 import { getExceptionViews } from "@/lib/selectors";
+import { EXCEPTION_CATEGORIES } from "@/lib/matching";
 import {
   cn,
   daysUntil,
@@ -23,25 +24,47 @@ import {
   formatShortDate,
   formatUsdCompact,
 } from "@/lib/utils";
-import { usePageReady } from "@/lib/usePageReady";
 import { PageHeader } from "@/components/common/PageHeader";
 import { DataTable } from "@/components/ui/data-table";
 import { Input, Label, Select } from "@/components/ui/input";
 import { Button, buttonStyles } from "@/components/ui/button";
-import { TableSkeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
 import {
   ExceptionStatusBadge,
   PriorityBadge,
   RiskBadge,
 } from "@/components/common/badges";
+
+function exceptionTradeRef(exception: ExceptionView): string {
+  return (
+    exception.internalTrade?.tradeId ??
+    exception.tradeReference ??
+    "Unmatched confirmation"
+  );
+}
+
+function exceptionCounterparty(exception: ExceptionView): string {
+  return (
+    exception.internalTrade?.counterparty ??
+    exception.counterpartyName ??
+    "Unidentified counterparty"
+  );
+}
+
+function exceptionInstrument(exception: ExceptionView): string {
+  if (exception.internalTrade) {
+    return `${exception.internalTrade.instrument.name} · ${exception.internalTrade.instrument.ticker}`;
+  }
+  const record = exception.extractedRecord;
+  const parts = [record?.instrumentName, record?.instrumentTicker].filter(Boolean);
+  return parts.length > 0 ? parts.join(" · ") : "No linked internal trade";
+}
 import { ExceptionCategoryLabel } from "@/components/common/ExceptionCategory";
 
 export function ExceptionsPage() {
   const { state } = useApp();
   const navigate = useNavigate();
   const { toast } = useToast();
-  const ready = usePageReady();
 
   const allExceptions = useMemo(() => getExceptionViews(state), [state]);
   const [query, setQuery] = useState("");
@@ -70,7 +93,9 @@ export function ExceptionsPage() {
   const stats = useMemo(
     () => ({
       unresolved: unresolved.length,
-      escalated: unresolved.filter((item) => item.status === "escalated").length,
+      awaitingApproval: unresolved.filter(
+        (item) => item.approvalStatus === "pending",
+      ).length,
       highRisk: unresolved.filter(
         (item) => item.riskLevel === "critical" || item.riskLevel === "high",
       ).length,
@@ -96,9 +121,9 @@ export function ExceptionsPage() {
       if (!q) return true;
       return [
         exception.id,
-        exception.internalTrade.tradeId,
-        exception.internalTrade.counterparty,
-        exception.internalTrade.instrument.name,
+        exceptionTradeRef(exception),
+        exceptionCounterparty(exception),
+        exceptionInstrument(exception),
         exception.category,
         exception.assignedReviewer ?? "",
       ]
@@ -135,7 +160,7 @@ export function ExceptionsPage() {
               {row.original.id}
             </p>
             <p className="mt-0.5 font-mono text-[9px] text-slate-600">
-              {row.original.internalTrade.tradeId}
+              {exceptionTradeRef(row.original)}
             </p>
           </div>
         ),
@@ -143,15 +168,14 @@ export function ExceptionsPage() {
       {
         id: "counterparty",
         header: "Trade / counterparty",
-        accessorFn: (row) => row.internalTrade.counterparty,
+        accessorFn: (row) => exceptionCounterparty(row),
         cell: ({ row }) => (
           <div>
             <p className="text-[11px] text-slate-300">
-              {row.original.internalTrade.counterparty}
+              {exceptionCounterparty(row.original)}
             </p>
             <p className="mt-0.5 text-[9px] text-slate-600">
-              {row.original.internalTrade.instrument.name} ·{" "}
-              {row.original.internalTrade.instrument.ticker}
+              {exceptionInstrument(row.original)}
             </p>
           </div>
         ),
@@ -277,8 +301,8 @@ export function ExceptionsPage() {
       ],
       filtered.map((exception) => [
         exception.id,
-        exception.internalTrade.tradeId,
-        exception.internalTrade.counterparty,
+        exceptionTradeRef(exception),
+        exceptionCounterparty(exception),
         exception.category,
         exception.riskScore,
         exception.riskLevel,
@@ -302,7 +326,7 @@ export function ExceptionsPage() {
       <PageHeader
         eyebrow="Exception management"
         title="Exception queue"
-        description="Risk-ranked trade discrepancies with assignment, escalation and correction workflows. Every action is attributable and audited."
+        description="Risk-ranked trade discrepancies with reviewer assignment, approval and correction workflows. Every action is attributable and audited."
         actions={
           <>
             <Link to="/settings" className={buttonStyles("secondary", "md")}>
@@ -325,14 +349,14 @@ export function ExceptionsPage() {
             sub: `${allExceptions.length - stats.unresolved} resolved`,
           },
           {
-            label: "Escalated",
-            value: String(stats.escalated),
+            label: "Awaiting approval",
+            value: String(stats.awaitingApproval),
             icon: <Flame className="h-3.5 w-3.5" />,
-            tone: "text-critical-400",
-            sub: "control desk queue",
+            tone: "text-caution-400",
+            sub: "pending approver review",
           },
           {
-            label: "High-risk exposure",
+            label: "Open exposure",
             value: formatUsdCompact(stats.exposure),
             icon: <Wallet className="h-3.5 w-3.5" />,
             tone: "text-caution-400",
@@ -390,14 +414,7 @@ export function ExceptionsPage() {
             onChange={(event) => setCategory(event.target.value)}
           >
             <option value="all">All categories</option>
-            {[
-              "Price mismatch",
-              "Quantity mismatch",
-              "Settlement date mismatch",
-              "Counterparty mismatch",
-              "Missing trade information",
-              "Instrument mismatch",
-            ].map((item) => (
+            {EXCEPTION_CATEGORIES.map((item) => (
               <option key={item} value={item}>
                 {item}
               </option>
@@ -467,26 +484,22 @@ export function ExceptionsPage() {
       </div>
 
       <div className="overflow-hidden rounded-xl border border-white/[0.06] bg-ink-900/60 shadow-card">
-        {!ready ? (
-          <TableSkeleton rows={8} />
-        ) : (
-          <DataTable
-            columns={columns}
-            data={filtered}
-            pageSize={10}
-            initialSort={[{ id: "risk", desc: true }]}
-            onRowClick={(row) => navigate(`/exceptions/${row.id}`)}
-            getRowId={(row) => row.id}
-            rowClassName={(row) =>
-              row.status === "escalated"
-                ? "bg-critical-500/[0.035] hover:bg-critical-500/[0.06]"
-                : row.status === "resolved"
-                  ? "opacity-70"
-                  : undefined
-            }
-            emptyMessage="No exceptions match the current filters."
-          />
-        )}
+        <DataTable
+          columns={columns}
+          data={filtered}
+          pageSize={10}
+          initialSort={[{ id: "risk", desc: true }]}
+          onRowClick={(row) => navigate(`/exceptions/${row.id}`)}
+          getRowId={(row) => row.id}
+          rowClassName={(row) =>
+            row.status === "escalated"
+              ? "bg-critical-500/[0.035] hover:bg-critical-500/[0.06]"
+              : row.status === "resolved"
+                ? "opacity-70"
+                : undefined
+          }
+          emptyMessage="No exceptions match the current filters."
+        />
       </div>
 
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[10px] text-slate-600">

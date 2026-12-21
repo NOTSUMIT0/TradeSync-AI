@@ -13,7 +13,7 @@ import {
   ShieldCheck,
   UserRound,
 } from "lucide-react";
-import type { AuditEvent, AuditEventType } from "@/types";
+import type { AuditEvent } from "@/types";
 import { useApp } from "@/store/AppStore";
 import {
   addDays,
@@ -23,31 +23,13 @@ import {
   formatShortDate,
   timeAgo,
 } from "@/lib/utils";
-import { usePageReady } from "@/lib/usePageReady";
 import { PageHeader } from "@/components/common/PageHeader";
 import { DataTable } from "@/components/ui/data-table";
 import { Input, Label, Select } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
-import { TableSkeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/components/ui/toast";
-
-const EVENT_TYPES: AuditEventType[] = [
-  "Document uploaded",
-  "Extraction completed",
-  "Matching initiated",
-  "Matching completed",
-  "Exception created",
-  "Reviewer assigned",
-  "Broker verification requested",
-  "Exception escalated",
-  "Approval granted",
-  "Exception resolved",
-  "Confirmation generated",
-  "Settings updated",
-  "Manual match linked",
-];
 
 const EVENT_STYLES: Record<
   string,
@@ -55,23 +37,21 @@ const EVENT_STYLES: Record<
 > = {
   "Document uploaded": { variant: "neutral" },
   "Extraction completed": { variant: "accent" },
-  "Matching initiated": { variant: "neutral" },
-  "Matching completed": { variant: "accent" },
+  "Extraction failed": { variant: "danger" },
   "Exception created": { variant: "danger" },
   "Reviewer assigned": { variant: "warning" },
-  "Broker verification requested": { variant: "warning" },
-  "Exception escalated": { variant: "critical" },
   "Approval granted": { variant: "accent" },
   "Exception resolved": { variant: "success" },
+  "Trade correction applied": { variant: "warning" },
+  "Confirmation created": { variant: "neutral" },
   "Confirmation generated": { variant: "success" },
-  "Settings updated": { variant: "neutral" },
-  "Manual match linked": { variant: "warning" },
+  "Trade created": { variant: "neutral" },
+  "User registered": { variant: "neutral" },
 };
 
 export function AuditLogsPage() {
   const { state } = useApp();
   const { toast } = useToast();
-  const ready = usePageReady();
   const [query, setQuery] = useState("");
   const [eventType, setEventType] = useState("all");
   const [actorType, setActorType] = useState("all");
@@ -103,6 +83,14 @@ export function AuditLogsPage() {
         .includes(q);
     });
   }, [actorType, eventType, query, range, state.auditLogs]);
+
+  const eventTypes = useMemo(
+    () =>
+      [...new Set(state.auditLogs.map((event) => event.eventType))].sort(
+        (a, b) => a.localeCompare(b),
+      ),
+    [state.auditLogs],
+  );
 
   const stats = useMemo(
     () => ({
@@ -289,7 +277,7 @@ export function AuditLogsPage() {
               <ShieldCheck className="h-3 w-3" /> Stamped with actor & timestamp
             </Badge>
             <span className="text-[10px] text-slate-500">
-              {stats.total} events in session
+              {stats.total} events in audit trail
             </span>
           </div>
         }
@@ -362,7 +350,7 @@ export function AuditLogsPage() {
             onChange={(event) => setEventType(event.target.value)}
           >
             <option value="all">All event types</option>
-            {EVENT_TYPES.map((type) => (
+            {eventTypes.map((type) => (
               <option key={type} value={type}>
                 {type}
               </option>
@@ -415,26 +403,22 @@ export function AuditLogsPage() {
       </div>
 
       <div className="overflow-hidden rounded-xl border border-white/[0.06] bg-ink-900/60 shadow-card">
-        {!ready ? (
-          <TableSkeleton rows={8} />
-        ) : (
-          <DataTable
-            columns={columns}
-            data={filtered}
-            pageSize={12}
-            initialSort={[{ id: "timestamp", desc: true }]}
-            onRowClick={(row) => setSelected(row)}
-            getRowId={(row) => row.id}
-            emptyMessage="No audit events match the current filters."
-          />
-        )}
+        <DataTable
+          columns={columns}
+          data={filtered}
+          pageSize={12}
+          initialSort={[{ id: "timestamp", desc: true }]}
+          onRowClick={(row) => setSelected(row)}
+          getRowId={(row) => row.id}
+          emptyMessage="No audit events match the current filters."
+        />
       </div>
 
       <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-white/[0.05] bg-white/[0.015] px-3 py-2.5 text-[10px] text-slate-500">
         <Lock className="h-3 w-3 text-accent-400/70" />
-        Audit entries are generated for every upload, extraction, assignment,
-        approval, escalation and resolution. Production records are append-only
-        and retained for regulatory review.
+        Audit entries are recorded by the backend for uploads, extraction,
+        matching, reviewer assignment, approvals, corrections and resolutions.
+        Records are retained for regulatory review.
       </div>
 
       <Dialog
@@ -514,8 +498,8 @@ export function AuditLogsPage() {
             <div className="flex items-start gap-2 rounded-md border border-white/[0.06] bg-white/[0.02] px-3 py-2">
               <CheckCheck className="mt-0.5 h-3 w-3 text-positive-400/70" />
               <p className="text-[9px] leading-relaxed text-slate-500">
-                This audit record is immutable in production. Corrections create
-                new events rather than overwriting history.
+                Audit records are appended by the backend. Corrections create
+                new events rather than overwriting earlier history.
               </p>
             </div>
           </div>

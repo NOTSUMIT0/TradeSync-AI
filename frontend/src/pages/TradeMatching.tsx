@@ -18,6 +18,7 @@ import { useApp } from "@/store/AppStore";
 import {
   getTradeRows,
   getUnmatchedConfirmations,
+  getUnmatchedExtractedRecords,
   type TradeRow,
 } from "@/lib/selectors";
 import {
@@ -31,14 +32,12 @@ import {
   startOfDay,
   toUsd,
 } from "@/lib/utils";
-import { usePageReady } from "@/lib/usePageReady";
 import { PageHeader } from "@/components/common/PageHeader";
 import { DataTable } from "@/components/ui/data-table";
 import { Input, Label, Select } from "@/components/ui/input";
 import { Button, buttonStyles } from "@/components/ui/button";
 import { Tabs } from "@/components/ui/tabs";
 import { Dialog } from "@/components/ui/dialog";
-import { TableSkeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
 import { useToast } from "@/components/ui/toast";
 import {
@@ -62,10 +61,15 @@ export function TradeMatchingPage() {
   const { state, actions } = useApp();
   const navigate = useNavigate();
   const { toast } = useToast();
-  const ready = usePageReady();
+  const role = state.currentUser?.role;
+  const canMatch = role === "admin" || role === "ops_manager" || role === "analyst";
 
   const allRows = useMemo(() => getTradeRows(state), [state]);
-  const unmatched = useMemo(() => getUnmatchedConfirmations(state), [state]);
+  const unmatched = useMemo(() => getUnmatchedExtractedRecords(state), [state]);
+  const unmatchedConfirmations = useMemo(
+    () => getUnmatchedConfirmations(state),
+    [state],
+  );
   const pendingTrades = useMemo(
     () =>
       allRows.filter((row) => row.status === "pending").map((row) => row.internalTrade),
@@ -78,9 +82,14 @@ export function TradeMatchingPage() {
   const [instrument, setInstrument] = useState("all");
   const [counterparty, setCounterparty] = useState("all");
   const [dateFilter, setDateFilter] = useState<DateFilter>("all");
-  const [linkTarget, setLinkTarget] = useState<BrokerConfirmation | null>(null);
+  const [linkTargetId, setLinkTargetId] = useState<string | null>(null);
   const [selectedTradeId, setSelectedTradeId] = useState("");
   const [linking, setLinking] = useState(false);
+
+  const linkTarget = useMemo(
+    () => unmatched.find((item) => item.id === linkTargetId) ?? null,
+    [linkTargetId, unmatched],
+  );
 
   const instruments = useMemo(
     () =>
@@ -348,43 +357,39 @@ export function TradeMatchingPage() {
     });
   };
 
-  const openLinkDialog = (confirmation: BrokerConfirmation) => {
-    setLinkTarget(confirmation);
-    setSelectedTradeId("");
-  };
-
-  const handleManualLink = () => {
-    if (!linkTarget || !selectedTradeId) return;
+  const handleManualMatch = async () => {
+    if (!linkTarget) return;
     setLinking(true);
-    const result = actions.manualLink(
-      linkTarget.id,
-      selectedTradeId,
-      state.settings.profile.name,
-    );
-    setLinking(false);
-    if (!result) {
+    try {
+      const result = await actions.manualMatch(
+        linkTarget.id,
+        selectedTradeId || null,
+      );
+      const trade = state.trades.find((item) => item.id === selectedTradeId);
+      setLinkTargetId(null);
+      setSelectedTradeId("");
       toast({
-        title: "Unable to link",
+        title:
+          result.status === "matched"
+            ? "Match completed"
+            : "Match completed with exceptions",
+        description: selectedTradeId
+          ? `${linkTarget.tradeReference || "The extracted record"} was matched against ${trade?.trade_reference ?? "the selected trade"}.`
+          : "The backend re-ran deterministic matching for the extracted record.",
+        type: result.status === "matched" ? "success" : "warning",
+      });
+    } catch (error) {
+      toast({
+        title: "Unable to run matching",
         description:
-          "This confirmation or internal trade is no longer available for manual matching.",
+          error instanceof Error
+            ? error.message
+            : "The backend rejected the matching request.",
         type: "error",
       });
-      return;
+    } finally {
+      setLinking(false);
     }
-    const trade = state.internalTrades.find((item) => item.id === selectedTradeId);
-    setLinkTarget(null);
-    setSelectedTradeId("");
-    toast({
-      title:
-        result.status === "matched"
-          ? "Manual match confirmed"
-          : "Linked with discrepancies",
-      description:
-        result.status === "matched"
-          ? `${linkTarget.confirmationRef} was linked to ${trade?.tradeId ?? "the trade"} at ${result.confidence}% confidence.`
-          : `${linkTarget.confirmationRef} was linked to ${trade?.tradeId ?? "the trade"}. An exception was created for review.`,
-      type: result.status === "matched" ? "success" : "warning",
-    });
   };
 
   return (
@@ -392,7 +397,7 @@ export function TradeMatchingPage() {
       <PageHeader
         eyebrow="Reconciliation workspace"
         title="Trade matching"
-        description="Compare internal trade records against broker confirmations, inspect field-level results and manually resolve unmatched confirmations."
+        description="Compare internal trade records against broker confirmations, inspect field-level results and run manual matching for extracted records."
         actions={
           <>
             <Button variant="secondary" size="md" onClick={exportCsv}>
@@ -421,12 +426,7 @@ export function TradeMatchingPage() {
             className="rounded-lg border border-white/[0.06] bg-ink-900/50 px-4 py-3"
           >
             <p className="text-[10px] text-slate-500">{item.label}</p>
-            <p
-              className={cn(
-                "mt-1 text-lg font-semibold tabular-nums",
-                item.tone,
-              )}
-            >
+            <p className={cn("mt-1 text-lg font-semibold tabular-nums", item.tone)}>
               {item.value}
             </p>
           </div>
@@ -446,7 +446,7 @@ export function TradeMatchingPage() {
             {
               value: "manual",
               label: "Manual matching",
-              count: unmatched.length,
+              count: unmatched.length + unmatchedConfirmations.length,
             },
           ]}
         />
@@ -457,7 +457,8 @@ export function TradeMatchingPage() {
           </p>
         ) : (
           <p className="text-[10px] text-slate-500">
-            {unmatched.length} confirmations require association ·{" "}
+            {unmatched.length} extracted records without a match result ·{" "}
+            {unmatchedConfirmations.length} confirmations unmatched by the backend ·{" "}
             {pendingTrades.length} trades awaiting confirmation
           </p>
         )}
@@ -482,9 +483,7 @@ export function TradeMatchingPage() {
               <Select
                 id="trade-status"
                 value={status}
-                onChange={(event) =>
-                  setStatus(event.target.value as StatusFilter)
-                }
+                onChange={(event) => setStatus(event.target.value as StatusFilter)}
               >
                 <option value="all">All statuses</option>
                 <option value="matched">Matched</option>
@@ -528,9 +527,7 @@ export function TradeMatchingPage() {
               <Select
                 id="trade-date"
                 value={dateFilter}
-                onChange={(event) =>
-                  setDateFilter(event.target.value as DateFilter)
-                }
+                onChange={(event) => setDateFilter(event.target.value as DateFilter)}
               >
                 {DATE_FILTERS.map((item) => (
                   <option key={item.value} value={item.value}>
@@ -541,12 +538,7 @@ export function TradeMatchingPage() {
             </div>
             {filtersActive ? (
               <div className="flex items-end">
-                <Button
-                  variant="ghost"
-                  size="md"
-                  className="w-full"
-                  onClick={clearFilters}
-                >
+                <Button variant="ghost" size="md" className="w-full" onClick={clearFilters}>
                   <FilterX className="h-3.5 w-3.5" /> Clear filters
                 </Button>
               </div>
@@ -554,24 +546,20 @@ export function TradeMatchingPage() {
           </div>
 
           <div className="overflow-hidden rounded-xl border border-white/[0.06] bg-ink-900/60 shadow-card">
-            {!ready ? (
-              <TableSkeleton rows={7} />
-            ) : (
-              <DataTable
-                columns={columns}
-                data={filtered}
-                pageSize={10}
-                initialSort={[{ id: "settlement", desc: false }]}
-                onRowClick={(row) => navigate(`/trades/${row.internalTrade.id}`)}
-                getRowId={(row) => row.internalTrade.id}
-                rowClassName={(row) =>
-                  row.status === "exception"
-                    ? "bg-critical-500/[0.025] hover:bg-critical-500/[0.05]"
-                    : undefined
-                }
-                emptyMessage="No trades match the current search and filters."
-              />
-            )}
+            <DataTable
+              columns={columns}
+              data={filtered}
+              pageSize={10}
+              initialSort={[{ id: "settlement", desc: false }]}
+              onRowClick={(row) => navigate(`/trades/${row.internalTrade.id}`)}
+              getRowId={(row) => row.internalTrade.id}
+              rowClassName={(row) =>
+                row.status === "exception"
+                  ? "bg-critical-500/[0.025] hover:bg-critical-500/[0.05]"
+                  : undefined
+              }
+              emptyMessage="No trades match the current search and filters."
+            />
           </div>
         </>
       ) : (
@@ -581,67 +569,67 @@ export function TradeMatchingPage() {
               <div className="flex items-center gap-2">
                 <Unlink className="h-3.5 w-3.5 text-caution-400" />
                 <h2 className="text-xs font-semibold text-slate-100">
-                  Unlinked confirmations
+                  Extracted records without a match
                 </h2>
               </div>
               <Badge variant="warning">{unmatched.length}</Badge>
             </div>
-            {unmatched.length === 0 ? (
+            {unmatched.length === 0 && unmatchedConfirmations.length === 0 ? (
               <EmptyState
                 icon={<GitCompareArrows className="h-5 w-5" />}
-                title="No unlinked confirmations"
-                description="Every received confirmation has been associated with an internal trade."
+                title="No unmatched records or confirmations"
+                description="Every extracted record currently has a backend match result linked to an internal trade. New uploads are matched automatically."
               />
             ) : (
               <div className="divide-y divide-white/[0.04]">
-                {unmatched.map((confirmation) => (
-                  <div key={confirmation.id} className="px-4 py-3.5">
+                {unmatched.map((record) => (
+                  <div key={record.id} className="px-4 py-3.5">
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div className="min-w-0">
                         <div className="flex items-center gap-2">
                           <p className="font-mono text-[11px] font-medium text-slate-200">
-                            {confirmation.confirmationRef}
+                            {record.tradeReference || "No trade reference"}
                           </p>
                           <Badge variant="outline" className="font-mono text-[9px]">
-                            {confirmation.document.format}
+                            {record.document?.format ?? "DOC"}
                           </Badge>
                         </div>
                         <p className="mt-1 text-[11px] text-slate-300">
-                          {confirmation.counterparty}
+                          {record.counterpartyName || "Unidentified counterparty"}
                         </p>
                         <p className="text-[10px] text-slate-500">
-                          {confirmation.instrument.name} ·{" "}
-                          {confirmation.instrument.ticker} ·{" "}
-                          {formatMoney(
-                            confirmation.quantity * confirmation.price,
-                            confirmation.currency,
-                            { compact: true },
-                          )}
+                          {record.instrumentName || "Unknown instrument"}
+                          {record.instrumentTicker ? ` · ${record.instrumentTicker}` : ""}
+                          {record.quantity !== null && record.price !== null
+                            ? ` · ${formatMoney(record.quantity * record.price, record.currency || "USD", { compact: true })}`
+                            : ""}
                         </p>
                       </div>
                       <Button
                         variant="outline"
                         size="sm"
-                        onClick={() => openLinkDialog(confirmation)}
-                        disabled={pendingTrades.length === 0}
+                        disabled={!canMatch}
+                        title={canMatch ? "Run matching" : "Reviewer role required"}
+                        onClick={() => {
+                          setLinkTargetId(record.id);
+                          setSelectedTradeId("");
+                        }}
                       >
-                        <Link2 className="h-3 w-3" /> Link to trade
+                        <Link2 className="h-3 w-3" /> Run match
                       </Button>
                     </div>
                     <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[9px] text-slate-600">
-                      <span>{confirmation.tradeId}</span>
+                      <span>{record.document?.file_name ?? "Uploaded document"}</span>
+                      <span>Received {formatShortDate(record.createdAt)}</span>
                       <span>
-                        Received {formatShortDate(confirmation.receivedAt)}
+                        Settlement {record.settlementDate ? formatShortDate(record.settlementDate) : "—"}
                       </span>
-                      <span>
-                        Settlement {formatShortDate(confirmation.settlementDate)}
-                      </span>
-                      <span>
-                        Extracted {confirmation.document.extractionConfidence}%
-                        confidence
-                      </span>
+                      <span>Extracted {Math.round(record.confidence)}% confidence</span>
                     </div>
                   </div>
+                ))}
+                {unmatchedConfirmations.map((confirmation) => (
+                  <UnmatchedConfirmationRow key={confirmation.id} confirmation={confirmation} />
                 ))}
               </div>
             )}
@@ -660,8 +648,8 @@ export function TradeMatchingPage() {
             {pendingTrades.length === 0 ? (
               <EmptyState
                 icon={<GitCompareArrows className="h-5 w-5" />}
-                title="All trades confirmed"
-                description="Every internal trade has a linked broker confirmation."
+                title="All trades have a match result"
+                description="Every internal trade currently has a linked extracted confirmation result."
               />
             ) : (
               <div className="divide-y divide-white/[0.04]">
@@ -679,9 +667,7 @@ export function TradeMatchingPage() {
                       </p>
                       <p className="text-[10px] text-slate-500">
                         {trade.instrument.name} ·{" "}
-                        {formatUsdCompact(
-                          toUsd(trade.quantity * trade.price, trade.currency),
-                        )}{" "}
+                        {formatUsdCompact(toUsd(trade.quantity * trade.price, trade.currency))}{" "}
                         · settles {formatShortDate(trade.settlementDate)}
                       </p>
                     </div>
@@ -695,10 +681,17 @@ export function TradeMatchingPage() {
                 ))}
               </div>
             )}
+            {!canMatch ? (
+              <p className="border-t border-white/[0.05] px-4 py-3 text-[10px] text-caution-300">
+                Your role is read-only. An analyst, operations manager or
+                administrator can run manual matching.
+              </p>
+            ) : null}
             <div className="border-t border-white/[0.05] px-4 py-3 text-[10px] leading-relaxed text-slate-600">
-              Manual matching is a human-controlled action. The association and
-              resulting comparison are written to the audit trail; no AI process
-              updates financial records silently.
+              The backend automatically creates a match result for every extracted
+              record. Manual matching can rerun deterministic matching, but forced
+              association to a different trade is only possible when the backend
+              allows it for that record.
             </div>
           </section>
         </div>
@@ -706,22 +699,22 @@ export function TradeMatchingPage() {
 
       <Dialog
         open={linkTarget !== null}
-        onClose={() => setLinkTarget(null)}
-        title="Link confirmation to internal trade"
-        description="Manually associate this broker confirmation with an internal trade that has no confirmation yet."
+        onClose={() => setLinkTargetId(null)}
+        title="Run manual match"
+        description="Re-run deterministic matching for an extracted record. You can optionally provide a trade ID for backend-side forced matching when supported."
         footer={
           <>
-            <Button variant="ghost" size="md" onClick={() => setLinkTarget(null)}>
+            <Button variant="ghost" size="md" onClick={() => setLinkTargetId(null)}>
               Cancel
             </Button>
             <Button
               variant="primary"
               size="md"
-              onClick={handleManualLink}
-              disabled={!selectedTradeId}
+              onClick={() => void handleManualMatch()}
+              disabled={!linkTarget || !canMatch}
               loading={linking}
             >
-              <Link2 className="h-3.5 w-3.5" /> Confirm association
+              <Link2 className="h-3.5 w-3.5" /> Run match
             </Button>
           </>
         }
@@ -731,95 +724,95 @@ export function TradeMatchingPage() {
             <div className="rounded-lg border border-white/[0.07] bg-white/[0.02] p-3">
               <div className="flex items-center justify-between gap-2">
                 <p className="font-mono text-[11px] text-slate-200">
-                  {linkTarget.confirmationRef}
+                  {linkTarget.tradeReference || linkTarget.document?.file_name || "Extracted record"}
                 </p>
-                <Badge variant="warning">Unlinked</Badge>
+                <Badge variant="warning">No match result</Badge>
               </div>
               <p className="mt-1.5 text-xs text-slate-300">
-                {linkTarget.counterparty} · {linkTarget.instrument.name}
+                {linkTarget.counterpartyName || "Unidentified counterparty"} · {linkTarget.instrumentName || "Unknown instrument"}
               </p>
               <div className="mt-2 grid grid-cols-2 gap-2 text-[10px] text-slate-500">
                 <span>
                   Quantity{" "}
                   <span className="tabular-nums text-slate-300">
-                    {linkTarget.quantity.toLocaleString()}
+                    {linkTarget.quantity?.toLocaleString() ?? "—"}
                   </span>
                 </span>
                 <span>
                   Price{" "}
                   <span className="tabular-nums text-slate-300">
-                    {formatMoney(linkTarget.price, linkTarget.currency)}
+                    {linkTarget.price !== null
+                      ? formatMoney(linkTarget.price, linkTarget.currency || "USD")
+                      : "—"}
                   </span>
                 </span>
-                <span>Trade date {formatDate(linkTarget.tradeDate)}</span>
-                <span>
-                  Settlement {formatDate(linkTarget.settlementDate)}
-                </span>
+                <span>Trade date {linkTarget.tradeDate ? formatDate(linkTarget.tradeDate) : "—"}</span>
+                <span>Settlement {linkTarget.settlementDate ? formatDate(linkTarget.settlementDate) : "—"}</span>
               </div>
             </div>
 
             <div>
-              <Label htmlFor="candidate-trade">Internal trade</Label>
+              <Label htmlFor="candidate-trade">Internal trade (optional)</Label>
               <Select
                 id="candidate-trade"
                 value={selectedTradeId}
                 onChange={(event) => setSelectedTradeId(event.target.value)}
               >
-                <option value="">Select a trade awaiting confirmation…</option>
+                <option value="">Let backend select best match</option>
                 {pendingTrades.map((trade) => (
                   <option key={trade.id} value={trade.id}>
-                    {trade.tradeId} · {trade.counterparty} ·{" "}
-                    {trade.instrument.ticker}
+                    {trade.tradeId} · {trade.counterparty} · {trade.instrument.ticker}
                   </option>
                 ))}
               </Select>
               <p className="mt-2 text-[10px] leading-relaxed text-slate-500">
-                A field-level comparison is generated after association. If any
-                field falls outside tolerance, a new exception is created
-                automatically for reviewer action.
+                Forced association is subject to backend constraints. If the record
+                already has a match result or the trade is already associated, the
+                API will return an error.
               </p>
             </div>
-
-            {selectedTradeId ? (
-              <div className="rounded-lg border border-accent-500/20 bg-accent-500/[0.04] p-3">
-                <p className="text-[10px] font-medium uppercase tracking-wider text-accent-300">
-                  Proposed association
-                </p>
-                {(() => {
-                  const trade = pendingTrades.find(
-                    (item) => item.id === selectedTradeId,
-                  );
-                  if (!trade) return null;
-                  return (
-                    <div className="mt-2 grid grid-cols-2 gap-2 text-[10px]">
-                      <div>
-                        <p className="text-slate-600">Internal</p>
-                        <p className="mt-0.5 text-slate-300">
-                          {trade.instrument.name}
-                        </p>
-                        <p className="text-slate-500">
-                          {trade.quantity.toLocaleString()} @{" "}
-                          {formatMoney(trade.price, trade.currency)}
-                        </p>
-                      </div>
-                      <div>
-                        <p className="text-slate-600">Broker</p>
-                        <p className="mt-0.5 text-slate-300">
-                          {linkTarget.instrument.name}
-                        </p>
-                        <p className="text-slate-500">
-                          {linkTarget.quantity.toLocaleString()} @{" "}
-                          {formatMoney(linkTarget.price, linkTarget.currency)}
-                        </p>
-                      </div>
-                    </div>
-                  );
-                })()}
-              </div>
-            ) : null}
           </div>
         ) : null}
       </Dialog>
+    </div>
+  );
+}
+
+function UnmatchedConfirmationRow({
+  confirmation,
+}: {
+  confirmation: BrokerConfirmation;
+}) {
+  return (
+    <div className="px-4 py-3.5">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2">
+            <p className="font-mono text-[11px] font-medium text-slate-200">
+              {confirmation.confirmationRef}
+            </p>
+            <Badge variant="outline" className="font-mono text-[9px]">
+              {confirmation.document.format}
+            </Badge>
+            <Badge variant="warning" className="text-[9px]">
+              Backend unmatched
+            </Badge>
+          </div>
+          <p className="mt-1 text-[11px] text-slate-300">
+            {confirmation.counterparty || "Unidentified counterparty"}
+          </p>
+          <p className="text-[10px] text-slate-500">
+            {confirmation.instrument.name || "Unknown instrument"}
+            {confirmation.instrument.ticker ? ` · ${confirmation.instrument.ticker}` : ""}
+            {` · ${formatMoney(confirmation.quantity * confirmation.price, confirmation.currency || "USD", { compact: true })}`}
+          </p>
+        </div>
+      </div>
+      <p className="mt-2 text-[9px] leading-relaxed text-slate-600">
+        The backend produced an unmatched match result. Forced association to a
+        different trade is not supported for an existing match result; upload a
+        new extracted record when an explicit manual association is required.
+      </p>
     </div>
   );
 }

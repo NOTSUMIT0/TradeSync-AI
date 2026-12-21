@@ -257,7 +257,7 @@ export function Sidebar({
                 Environment
               </span>
               <Badge variant="accent" className="px-1.5 py-0 text-[9px] uppercase tracking-wide">
-                PoC · Demo
+                API session
               </Badge>
             </div>
           ) : null}

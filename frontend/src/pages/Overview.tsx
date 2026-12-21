@@ -45,9 +45,9 @@ import {
   formatNumber,
   formatPercent,
   formatShortDate,
+  formatUsdCompact,
   timeAgo,
 } from "@/lib/utils";
-import { usePageReady } from "@/lib/usePageReady";
 import { PageHeader } from "@/components/common/PageHeader";
 import { KpiCard } from "@/components/dashboard/KpiCard";
 import {
@@ -57,7 +57,6 @@ import {
 } from "@/components/dashboard/ChartCard";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { buttonStyles } from "@/components/ui/button";
-import { Skeleton, KpiSkeleton } from "@/components/ui/skeleton";
 import {
   DirectionBadge,
   ExceptionStatusBadge,
@@ -85,7 +84,6 @@ const RISK_COLORS: Record<string, string> = {
 export function OverviewPage() {
   const { state } = useApp();
   const navigate = useNavigate();
-  const ready = usePageReady();
 
   const kpis = useMemo(() => getKpis(state), [state]);
   const volume = useMemo(() => getVolumeSeries(state), [state]);
@@ -113,29 +111,12 @@ export function OverviewPage() {
   const unresolvedRisk = risk.reduce((sum, item) => sum + item.value, 0);
   const totalBreakdown = breakdown.reduce((sum, item) => sum + item.value, 0);
 
-  if (!ready) {
-    return (
-      <div>
-        <PageHeaderSkeleton />
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6">
-          {Array.from({ length: 6 }).map((_, index) => (
-            <KpiSkeleton key={index} />
-          ))}
-        </div>
-        <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-3">
-          <Skeleton className="h-[340px] xl:col-span-2" />
-          <Skeleton className="h-[340px]" />
-        </div>
-      </div>
-    );
-  }
-
   return (
     <div>
       <PageHeader
         eyebrow="Post-trade operations"
         title="Operations overview"
-        description="Live reconciliation posture across trade confirmations, matching outcomes and open exceptions. All figures are derived from the current synthetic dataset."
+        description="Reconciliation posture across trade confirmations, matching outcomes and open exceptions, loaded from the TradeSync API."
         meta={
           <div className="flex flex-wrap items-center gap-2 text-[10px] text-slate-500">
             <span className="inline-flex items-center gap-1.5 rounded-md border border-white/[0.06] bg-white/[0.02] px-2 py-1">
@@ -186,7 +167,7 @@ export function OverviewPage() {
           value={formatNumber(kpis.unmatched)}
           icon={<AlertTriangle className="h-3.5 w-3.5" />}
           tone="warning"
-          sub={`${state.brokerConfirmations.filter((item) => !item.internalTradeId).length} unlinked confirmations`}
+          sub={`${state.confirmations.filter((item) => item.status === "pending_approval").length} confirmations awaiting approval`}
         />
         <KpiCard
           label="Pending exceptions"
@@ -519,7 +500,9 @@ export function OverviewPage() {
                   >
                     <td className="px-5 py-3">
                       <p className="font-mono text-[11px] text-slate-200">
-                        {exception.internalTrade.tradeId}
+                        {exception.internalTrade?.tradeId ??
+                          exception.tradeReference ??
+                          "Unmatched"}
                       </p>
                       <p className="mt-0.5 text-[9px] text-slate-600">
                         {exception.id}
@@ -527,24 +510,33 @@ export function OverviewPage() {
                     </td>
                     <td className="px-3 py-3">
                       <div className="flex items-center gap-2">
-                        <DirectionBadge side={exception.internalTrade.transactionType} />
+                        {exception.internalTrade ? (
+                          <DirectionBadge
+                            side={exception.internalTrade.transactionType}
+                          />
+                        ) : null}
                         <div>
                           <p className="text-[11px] text-slate-300">
-                            {exception.internalTrade.counterparty}
+                            {exception.internalTrade?.counterparty ??
+                              exception.counterpartyName}
                           </p>
                           <p className="text-[9px] text-slate-600">
-                            {exception.internalTrade.instrument.name}
+                            {exception.internalTrade?.instrument.name ??
+                              exception.extractedRecord?.instrumentName ??
+                              "Unmatched confirmation"}
                           </p>
                         </div>
                       </div>
                     </td>
                     <td className="px-3 py-3 font-mono text-[11px] tabular-nums text-slate-300">
-                      {formatMoney(
-                        exception.internalTrade.quantity *
-                          exception.internalTrade.price,
-                        exception.internalTrade.currency,
-                        { compact: true },
-                      )}
+                      {exception.internalTrade
+                        ? formatMoney(
+                            exception.internalTrade.quantity *
+                              exception.internalTrade.price,
+                            exception.internalTrade.currency,
+                            { compact: true },
+                          )
+                        : formatUsdCompact(exception.exposureUsd)}
                     </td>
                     <td className="px-3 py-3">
                       <p className="text-[11px] text-slate-300">
@@ -738,16 +730,6 @@ export function OverviewPage() {
           ))}
         </div>
       </Card>
-    </div>
-  );
-}
-
-function PageHeaderSkeleton() {
-  return (
-    <div className="mb-6 space-y-2">
-      <Skeleton className="h-3 w-28" />
-      <Skeleton className="h-7 w-64" />
-      <Skeleton className="h-3 w-full max-w-xl" />
     </div>
   );
 }

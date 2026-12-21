@@ -1,9 +1,13 @@
 import {
   ArrowLeftRight,
+  Banknote,
   CalendarClock,
+  CalendarDays,
   CircleDollarSign,
   FileQuestion,
+  FileWarning,
   Hash,
+  Repeat,
   Users,
   type LucideIcon,
 } from "lucide-react";
@@ -49,6 +53,36 @@ export const CATEGORY_META: Record<
     color: "text-[#f472b6]",
     bg: "bg-[#f472b6]/10 border-[#f472b6]/20",
     short: "Instrument",
+  },
+  "Trade date mismatch": {
+    icon: CalendarDays,
+    color: "text-positive-300",
+    bg: "bg-positive-500/10 border-positive-500/20",
+    short: "Trade date",
+  },
+  "Currency mismatch": {
+    icon: Banknote,
+    color: "text-caution-300",
+    bg: "bg-caution-500/10 border-caution-500/20",
+    short: "Currency",
+  },
+  "Transaction type mismatch": {
+    icon: Repeat,
+    color: "text-accent-200",
+    bg: "bg-accent-500/10 border-accent-500/20",
+    short: "Side",
+  },
+  "Trade reference mismatch": {
+    icon: Hash,
+    color: "text-slate-300",
+    bg: "bg-white/[0.05] border-white/[0.1]",
+    short: "Reference",
+  },
+  "Unmatched confirmation": {
+    icon: FileWarning,
+    color: "text-critical-300",
+    bg: "bg-critical-500/10 border-critical-500/20",
+    short: "Unmatched",
   },
 };
 
