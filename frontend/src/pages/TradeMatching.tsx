@@ -46,6 +46,7 @@ import {
   MatchStatusBadge,
 } from "@/components/common/badges";
 import { Badge } from "@/components/ui/badge";
+import { MatchDiffViewer } from "@/components/common/MatchDiffViewer";
 
 type StatusFilter = "all" | "matched" | "exception" | "review" | "pending";
 type DateFilter = "all" | "today" | "3d" | "7d";
@@ -85,6 +86,7 @@ export function TradeMatchingPage() {
   const [linkTargetId, setLinkTargetId] = useState<string | null>(null);
   const [selectedTradeId, setSelectedTradeId] = useState("");
   const [linking, setLinking] = useState(false);
+  const [diffTarget, setDiffTarget] = useState<TradeRow | null>(null);
 
   const linkTarget = useMemo(
     () => unmatched.find((item) => item.id === linkTargetId) ?? null,
@@ -309,6 +311,32 @@ export function TradeMatchingPage() {
         header: "Status",
         accessorFn: (row) => row.status,
         cell: ({ row }) => <MatchStatusBadge status={row.original.status} />,
+      },
+      {
+        id: "diff",
+        header: "Diff",
+        enableSorting: false,
+        cell: ({ row }) => {
+          const fieldCount = row.original.match?.fields.length ?? 0;
+          return (
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={fieldCount === 0}
+              title={
+                fieldCount === 0
+                  ? "No match result available"
+                  : "Open git-style discrepancy diff"
+              }
+              onClick={(event) => {
+                event.stopPropagation();
+                setDiffTarget(row.original);
+              }}
+            >
+              <GitCompareArrows className="h-3 w-3" /> View diff
+            </Button>
+          );
+        },
       },
       {
         id: "open",
@@ -696,6 +724,62 @@ export function TradeMatchingPage() {
           </section>
         </div>
       )}
+
+      <Dialog
+        open={diffTarget !== null}
+        onClose={() => setDiffTarget(null)}
+        title={
+          diffTarget
+            ? `Discrepancy diff · ${diffTarget.internalTrade.tradeId}`
+            : "Discrepancy diff"
+        }
+        description={
+          diffTarget
+            ? `Internal book (-) compared with ${
+                diffTarget.confirmation?.confirmationRef ?? "the extracted confirmation"
+              } (+). Review differences before approving any correction.`
+            : undefined
+        }
+        size="xl"
+        footer={
+          <>
+            <Button variant="ghost" size="md" onClick={() => setDiffTarget(null)}>
+              Close
+            </Button>
+            {diffTarget ? (
+              <Link
+                to={`/trades/${diffTarget.internalTrade.id}`}
+                className={buttonStyles("primary", "md")}
+              >
+                Open trade record <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            ) : null}
+          </>
+        }
+      >
+        {diffTarget ? (
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center gap-2 text-[10px] text-slate-500">
+              <MatchStatusBadge status={diffTarget.status} />
+              <span>
+                {diffTarget.internalTrade.instrument.name} ·{" "}
+                {diffTarget.internalTrade.counterparty}
+              </span>
+              {diffTarget.confirmation ? (
+                <span className="font-mono text-slate-600">
+                  {diffTarget.confirmation.confirmationRef}
+                </span>
+              ) : null}
+            </div>
+            <MatchDiffViewer
+              fields={diffTarget.match?.fields ?? []}
+              defaultDifferencesOnly={
+                (diffTarget.match?.discrepancies.length ?? 0) > 0
+              }
+            />
+          </div>
+        ) : null}
+      </Dialog>
 
       <Dialog
         open={linkTarget !== null}

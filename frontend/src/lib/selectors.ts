@@ -151,6 +151,8 @@ function comparisonField(field: {
   extracted_value?: unknown;
   status: FieldComparison["status"];
   difference?: string | null;
+  method?: string;
+  score?: number;
 }): FieldComparison {
   return {
     field: field.field,
@@ -158,6 +160,8 @@ function comparisonField(field: {
     broker: formatFieldValue(field.extracted_value),
     status: field.status,
     difference: field.difference ?? undefined,
+    method: field.method,
+    score: field.score,
   };
 }
 

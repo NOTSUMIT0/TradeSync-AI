@@ -499,6 +499,8 @@ export interface FieldComparison {
   broker: string;
   status: FieldStatus;
   difference?: string;
+  method?: string;
+  score?: number;
 }
 
 export interface MatchResult {

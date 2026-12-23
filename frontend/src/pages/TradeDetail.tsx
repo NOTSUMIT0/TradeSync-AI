@@ -44,11 +44,11 @@ import { Badge } from "@/components/ui/badge";
 import {
   ConfidencePill,
   DirectionBadge,
-  FieldStatusBadge,
   FormatBadge,
   MatchStatusBadge,
   RiskBadge,
 } from "@/components/common/badges";
+import { MatchDiffViewer } from "@/components/common/MatchDiffViewer";
 import { Dialog } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast";
@@ -424,69 +424,20 @@ export function TradeDetailPage() {
             <div>
               <CardTitle>Field-level reconciliation</CardTitle>
               <p className="mt-0.5 text-[11px] text-slate-500">
-                Internal book values compared against the broker confirmation
+                Git-diff comparison of the internal book record (-) against the
+                extracted broker confirmation (+)
               </p>
             </div>
-            <div className="flex items-center gap-3 text-[9px] text-slate-500">
-              <span className="flex items-center gap-1">
-                <span className="h-1.5 w-1.5 rounded-full bg-positive-400" /> Exact
-              </span>
-              <span className="flex items-center gap-1">
-                <span className="h-1.5 w-1.5 rounded-full bg-caution-400" /> Tolerance
-              </span>
-              <span className="flex items-center gap-1">
-                <span className="h-1.5 w-1.5 rounded-full bg-critical-400" /> Mismatch
-              </span>
-            </div>
+            <Badge variant="outline" className="font-mono text-[9px]">
+              git diff
+            </Badge>
           </CardHeader>
           {match ? (
-            <div className="scrollbar-thin overflow-x-auto">
-              <table className="w-full min-w-[760px] text-left">
-                <thead>
-                  <tr className="border-b border-white/[0.05] bg-white/[0.012] text-[9px] uppercase tracking-[0.12em] text-slate-600">
-                    <th className="px-5 py-2.5 font-semibold">Field</th>
-                    <th className="px-4 py-2.5 font-semibold">Internal record</th>
-                    <th className="px-4 py-2.5 font-semibold">Broker confirmation</th>
-                    <th className="px-4 py-2.5 font-semibold">Difference</th>
-                    <th className="px-5 py-2.5 text-right font-semibold">Result</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {match.fields.map((field) => (
-                    <tr
-                      key={field.field}
-                      className={cn(
-                        "border-b border-white/[0.035]",
-                        field.status === "mismatch" && "bg-critical-500/[0.04]",
-                        field.status === "missing" && "bg-caution-500/[0.03]",
-                      )}
-                    >
-                      <td className="px-5 py-3 text-[11px] font-medium text-slate-300">
-                        {field.field}
-                      </td>
-                      <td className="px-4 py-3 font-mono text-[11px] tabular-nums text-slate-300">
-                        {field.internal}
-                      </td>
-                      <td
-                        className={cn(
-                          "px-4 py-3 font-mono text-[11px] tabular-nums",
-                          field.status === "match"
-                            ? "text-slate-300"
-                            : "text-critical-300",
-                        )}
-                      >
-                        {field.broker}
-                      </td>
-                      <td className="px-4 py-3 font-mono text-[10px] tabular-nums text-slate-500">
-                        {field.difference ?? "—"}
-                      </td>
-                      <td className="px-5 py-3 text-right">
-                        <FieldStatusBadge status={field.status} />
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+            <div className="p-4">
+              <MatchDiffViewer
+                fields={match.fields}
+                defaultDifferencesOnly={false}
+              />
             </div>
           ) : (
             <EmptyState
