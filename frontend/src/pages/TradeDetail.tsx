@@ -12,6 +12,7 @@ import {
   ScanText,
   ShieldAlert,
   Sparkles,
+  Trash2,
 } from "lucide-react";
 import { useApp } from "@/store/AppStore";
 import {
@@ -39,6 +40,7 @@ import {
 } from "@/components/ui/card";
 import { Tabs } from "@/components/ui/tabs";
 import { EmptyState } from "@/components/ui/empty-state";
+import { Badge } from "@/components/ui/badge";
 import {
   ConfidencePill,
   DirectionBadge,
@@ -47,7 +49,10 @@ import {
   MatchStatusBadge,
   RiskBadge,
 } from "@/components/common/badges";
+import { Dialog } from "@/components/ui/dialog";
+import { Textarea } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast";
+import { requestTradeDeletion } from "@/lib/api";
 
 export function TradeDetailPage() {
   const { tradeId } = useParams<{ tradeId: string }>();
@@ -57,6 +62,10 @@ export function TradeDetailPage() {
   const [tab, setTab] = useState<"comparison" | "extraction" | "audit">(
     "comparison",
   );
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleteReason, setDeleteReason] = useState("");
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const [deleteRequested, setDeleteRequested] = useState(false);
 
   const row = useMemo(
     () => (tradeId ? getTradeRow(state, tradeId) : undefined),
@@ -125,6 +134,39 @@ export function TradeDetailPage() {
     }
   };
 
+  const canRequestDeletion =
+    state.currentUser?.role === "admin" ||
+    state.currentUser?.role === "ops_manager" ||
+    state.currentUser?.role === "analyst";
+
+  const submitDeletionRequest = async () => {
+    if (!trade) return;
+    setDeleteBusy(true);
+    try {
+      await requestTradeDeletion(
+        trade.id,
+        deleteReason.trim() || undefined,
+      );
+      setDeleteOpen(false);
+      setDeleteReason("");
+      setDeleteRequested(true);
+      toast({
+        title: "Deletion request submitted",
+        description: `${trade.tradeId} will be removed after administrator approval.`,
+        type: "success",
+      });
+    } catch (error) {
+      toast({
+        title: "Could not request deletion",
+        description:
+          error instanceof Error ? error.message : "Unable to submit deletion request.",
+        type: "error",
+      });
+    } finally {
+      setDeleteBusy(false);
+    }
+  };
+
   return (
     <div>
       <div className="mb-4 flex flex-wrap items-center gap-1.5 text-[10px] text-slate-500">
@@ -145,6 +187,11 @@ export function TradeDetailPage() {
             <DirectionBadge side={trade.transactionType} />
             {match ? <ConfidencePill value={match.confidence} /> : null}
             {exception ? <RiskBadge level={exception.riskLevel} /> : null}
+            {deleteRequested ? (
+              <Badge variant="warning" className="text-[9px]">
+                Deletion pending admin approval
+              </Badge>
+            ) : null}
             <button
               onClick={copyTradeId}
               className="inline-flex items-center gap-1 rounded border border-white/[0.07] bg-white/[0.02] px-2 py-1 text-[10px] text-slate-500 transition hover:text-slate-300"
@@ -155,6 +202,17 @@ export function TradeDetailPage() {
         }
         actions={
           <>
+            {canRequestDeletion ? (
+              <Button
+                variant="danger"
+                size="md"
+                disabled={deleteRequested}
+                onClick={() => setDeleteOpen(true)}
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                {deleteRequested ? "Deletion pending" : "Request deletion"}
+              </Button>
+            ) : null}
             <Button variant="secondary" size="md" onClick={() => navigate(-1)}>
               <ArrowLeft className="h-3.5 w-3.5" /> Back
             </Button>
@@ -605,6 +663,44 @@ export function TradeDetailPage() {
           )}
         </Card>
       ) : null}
+
+      <Dialog
+        open={deleteOpen}
+        onClose={() => !deleteBusy && setDeleteOpen(false)}
+        title="Request trade deletion"
+        description={`Ask an administrator to remove processed trade ${trade.tradeId}. The trade is soft-deleted and hidden after approval; audit history and linked records are retained.`}
+        footer={
+          <>
+            <Button
+              variant="ghost"
+              size="md"
+              disabled={deleteBusy}
+              onClick={() => setDeleteOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="danger"
+              size="md"
+              loading={deleteBusy}
+              onClick={() => void submitDeletionRequest()}
+            >
+              <Trash2 className="h-3.5 w-3.5" /> Submit for approval
+            </Button>
+          </>
+        }
+      >
+        <label className="block text-[11px] text-slate-400">
+          Reason (optional)
+          <Textarea
+            className="mt-1.5"
+            value={deleteReason}
+            onChange={(event) => setDeleteReason(event.target.value)}
+            placeholder="For example: trade created in error or duplicated"
+            maxLength={1000}
+          />
+        </label>
+      </Dialog>
     </div>
   );
 }

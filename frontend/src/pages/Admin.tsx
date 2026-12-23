@@ -5,13 +5,21 @@ import {
   RefreshCcw,
   ShieldCheck,
   UserCheck,
+  Trash2,
   UserX,
   XCircle,
 } from "lucide-react";
-import type { UserApprovalStatus, UserRead } from "@/types";
+import type {
+  DeletionRequestRead,
+  UserApprovalStatus,
+  UserRead,
+} from "@/types";
 import {
+  approveDeletionRequest,
   approveUser,
   listAdminUsers,
+  listDeletionRequests,
+  rejectDeletionRequest,
   rejectUser,
 } from "@/lib/api";
 import { useApp } from "@/store/AppStore";
@@ -47,6 +55,7 @@ export function AdminPage() {
   const { toast } = useToast();
   const isAdmin = state.currentUser?.role === "admin";
   const [users, setUsers] = useState<UserRead[]>([]);
+  const [deletionRequests, setDeletionRequests] = useState<DeletionRequestRead[]>([]);
   const [filter, setFilter] = useState<Filter>("pending");
   const [loading, setLoading] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -57,10 +66,12 @@ export function AdminPage() {
     if (!isAdmin) return;
     setLoading(true);
     try {
-      const result = await listAdminUsers(
-        filter === "all" ? {} : { approval_status: filter },
-      );
+      const [result, deletions] = await Promise.all([
+        listAdminUsers(filter === "all" ? {} : { approval_status: filter }),
+        listDeletionRequests({ status: "pending" }),
+      ]);
       setUsers(result);
+      setDeletionRequests(deletions);
     } catch (error) {
       toast({
         title: "Could not load users",
@@ -80,8 +91,9 @@ export function AdminPage() {
   const counts = useMemo(
     () => ({
       pending: users.filter((user) => user.approval_status === "pending").length,
+      deletions: deletionRequests.length,
     }),
-    [users],
+    [deletionRequests, users],
   );
 
   const handleApprove = async (user: UserRead) => {
@@ -100,6 +112,38 @@ export function AdminPage() {
         title: "Approval failed",
         description:
           error instanceof Error ? error.message : "Unable to approve user.",
+        type: "error",
+      });
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleDeletionReview = async (
+    request: DeletionRequestRead,
+    approve: boolean,
+  ) => {
+    setBusyId(`deletion-${request.id}`);
+    try {
+      if (approve) {
+        await approveDeletionRequest(request.id);
+      } else {
+        await rejectDeletionRequest(request.id);
+      }
+      toast({
+        title: approve ? "Deletion approved" : "Deletion rejected",
+        description: `${request.entity_type === "document" ? "Document" : "Trade"} ${request.entity_label} ${
+          approve ? "has been removed from the active workspace." : "will be retained."
+        }`,
+        type: "success",
+      });
+      await loadUsers();
+      await actions.refresh().catch(() => undefined);
+    } catch (error) {
+      toast({
+        title: "Review failed",
+        description:
+          error instanceof Error ? error.message : "Unable to review deletion request.",
         type: "error",
       });
     } finally {
@@ -285,6 +329,77 @@ export function AdminPage() {
                       <CheckCircle2 className="h-3 w-3" /> Active
                     </span>
                   )}
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card className="mt-4">
+        <CardHeader className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <CardTitle>Pending deletion requests</CardTitle>
+            <p className="mt-1 text-[10px] text-slate-500">
+              Documents and processed trades are soft-deleted only after an
+              administrator approves the request. Audit history is preserved.
+            </p>
+          </div>
+          <Badge variant={counts.deletions > 0 ? "warning" : "neutral"}>
+            <Trash2 className="h-3 w-3" /> {counts.deletions} pending
+          </Badge>
+        </CardHeader>
+        <CardContent>
+          {deletionRequests.length === 0 ? (
+            <p className="py-6 text-center text-xs text-slate-500">
+              No pending document or trade deletion requests.
+            </p>
+          ) : (
+            <div className="divide-y divide-white/[0.05]">
+              {deletionRequests.map((request) => (
+                <div
+                  key={request.id}
+                  className="flex flex-wrap items-center justify-between gap-3 py-3"
+                >
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge
+                        variant={request.entity_type === "document" ? "accent" : "outline"}
+                        className="text-[9px] capitalize"
+                      >
+                        {request.entity_type}
+                      </Badge>
+                      <p className="text-xs font-medium text-slate-200">
+                        {request.entity_label}
+                      </p>
+                    </div>
+                    <p className="mt-1 text-[10px] text-slate-500">
+                      Requested by {request.requested_by_name ?? request.requested_by_id} ·{" "}
+                      {formatDateTime(request.created_at)}
+                    </p>
+                    <p className="mt-0.5 text-[10px] text-slate-600">
+                      Reason: {request.reason ?? "Not provided"}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      loading={busyId === `deletion-${request.id}`}
+                      disabled={busyId !== null}
+                      onClick={() => void handleDeletionReview(request, true)}
+                    >
+                      <CheckCircle2 className="h-3 w-3" /> Approve deletion
+                    </Button>
+                    <Button
+                      variant="danger"
+                      size="sm"
+                      disabled={busyId !== null}
+                      onClick={() => void handleDeletionReview(request, false)}
+                    >
+                      <XCircle className="h-3 w-3" /> Reject
+                    </Button>
+                  </div>
                 </div>
               ))}
             </div>

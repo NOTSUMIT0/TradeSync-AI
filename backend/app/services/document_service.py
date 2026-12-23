@@ -389,6 +389,6 @@ def process_document(
 
 def get_document_or_404(db: Session, document_id: Any) -> Document:
     document = db.get(Document, document_id)
-    if document is None:
+    if document is None or document.deleted_at is not None:
         raise NotFoundError(f"Document {document_id} not found")
     return document

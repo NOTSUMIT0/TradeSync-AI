@@ -3,6 +3,9 @@ import type {
   AuditEventRead,
   ConfirmationDetail,
   ConfirmationRead,
+  DeletionEntityType,
+  DeletionRequestRead,
+  DeletionRequestStatus,
   DocumentDetail,
   DocumentRead,
   ExceptionAnalytics,
@@ -229,6 +232,57 @@ export function rejectUser(
 
 export function getPublicSettings(): Promise<PublicSettingsRead> {
   return request<PublicSettingsRead>("/settings");
+}
+
+// Deletion approval workflow -------------------------------------------------
+
+export function listDeletionRequests(params: {
+  status?: DeletionRequestStatus;
+  entity_type?: DeletionEntityType;
+} = {}): Promise<DeletionRequestRead[]> {
+  return request<DeletionRequestRead[]>(
+    `/deletion-requests${queryString({ ...params })}`,
+  );
+}
+
+export function requestDocumentDeletion(
+  documentId: string,
+  reason?: string,
+): Promise<DeletionRequestRead> {
+  return request<DeletionRequestRead>(
+    `/documents/${documentId}/deletion-request`,
+    { method: "POST", body: { reason: reason || null } },
+  );
+}
+
+export function requestTradeDeletion(
+  tradeId: string,
+  reason?: string,
+): Promise<DeletionRequestRead> {
+  return request<DeletionRequestRead>(`/trades/${tradeId}/deletion-request`, {
+    method: "POST",
+    body: { reason: reason || null },
+  });
+}
+
+export function approveDeletionRequest(
+  requestId: string,
+  note?: string,
+): Promise<DeletionRequestRead> {
+  return request<DeletionRequestRead>(
+    `/deletion-requests/${requestId}/approve`,
+    { method: "POST", body: { note: note || null } },
+  );
+}
+
+export function rejectDeletionRequest(
+  requestId: string,
+  note?: string,
+): Promise<DeletionRequestRead> {
+  return request<DeletionRequestRead>(
+    `/deletion-requests/${requestId}/reject`,
+    { method: "POST", body: { note: note || null } },
+  );
 }
 
 // Trades ---------------------------------------------------------------------

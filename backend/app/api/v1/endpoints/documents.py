@@ -10,6 +10,7 @@ from app.core.errors import NotFoundError
 from app.db.models import Document, ExtractedTradeRecord, User
 from app.db.session import get_db
 from app.schemas.common import PaginatedResponse
+from app.schemas.deletions import DeletionRequestCreate, DeletionRequestRead
 from app.schemas.documents import (
     DocumentDetail,
     DocumentRead,
@@ -17,6 +18,7 @@ from app.schemas.documents import (
     ProcessDocumentResponse,
 )
 from app.schemas.trades import MatchResultRead
+from app.services.deletion_service import request_document_deletion
 from app.services.document_service import (
     get_document_or_404,
     process_document,
@@ -67,7 +69,7 @@ def list_documents(
     db: Session = Depends(get_db),
     _: User = Depends(get_current_user),
 ) -> PaginatedResponse[DocumentRead]:
-    filters = []
+    filters = [Document.deleted_at.is_(None)]
     if q:
         filters.append(Document.file_name.ilike(f"%{q.strip()}%"))
     if doc_status:
@@ -113,7 +115,7 @@ def get_document(
         )
         .where(Document.id == document_id)
     )
-    if document is None:
+    if document is None or document.deleted_at is not None:
         raise NotFoundError(f"Document {document_id} not found")
     detail = DocumentDetail.model_validate(document)
     detail.extracted_records = [
@@ -135,6 +137,8 @@ def process_document_endpoint(
     current_user: User = Depends(require_reviewer),
 ) -> ProcessDocumentResponse:
     document = get_document_or_404(db, document_id)
+    if document.deleted_at is not None:
+        raise NotFoundError(f"Document {document_id} not found")
     document, records, match_results, exceptions = process_document(
         db, document, actor=current_user
     )
@@ -155,3 +159,15 @@ def process_document_endpoint(
         ]
         or list(exception_ids),
     )
+
+
+@router.post("/{document_id}/deletion-request", response_model=DeletionRequestRead)
+def request_document_deletion_endpoint(
+    document_id: UUID,
+    payload: DeletionRequestCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_reviewer),
+):
+    request = request_document_deletion(db, document_id, payload, current_user)
+    db.commit()
+    return request

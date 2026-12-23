@@ -22,12 +22,14 @@ import {
   Mail,
   ScanLine,
   ShieldCheck,
+  Trash2,
   Upload,
   X,
 } from "lucide-react";
 import type { DocumentFormat, DocumentSourceType } from "@/types";
 import { useApp } from "@/store/AppStore";
 import { getDocumentRows, type DocumentRow } from "@/lib/selectors";
+import { requestDocumentDeletion } from "@/lib/api";
 import {
   cn,
   formatDateTime,
@@ -37,7 +39,7 @@ import {
 import { PageHeader } from "@/components/common/PageHeader";
 import { Button, buttonStyles } from "@/components/ui/button";
 import { DataTable } from "@/components/ui/data-table";
-import { Input, Label, Select } from "@/components/ui/input";
+import { Input, Label, Select, Textarea } from "@/components/ui/input";
 import { Dialog } from "@/components/ui/dialog";
 import { Tabs } from "@/components/ui/tabs";
 import { Progress } from "@/components/ui/progress";
@@ -128,6 +130,9 @@ export function DocumentIntelligencePage() {
   const [sourceFilter, setSourceFilter] = useState<"all" | DocumentSourceType>("all");
   const [documentSource, setDocumentSource] = useState<DocumentSourceType>("external");
   const [selected, setSelected] = useState<DocumentRow | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<DocumentRow | null>(null);
+  const [deleteReason, setDeleteReason] = useState("");
+  const [deleteBusy, setDeleteBusy] = useState(false);
 
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [dragging, setDragging] = useState(false);
@@ -301,6 +306,34 @@ export function DocumentIntelligencePage() {
     setProgress(0);
     setStageIndex(0);
     if (fileInputRef.current) fileInputRef.current.value = "";
+  };
+
+  const submitDeletionRequest = async () => {
+    if (!deleteTarget) return;
+    setDeleteBusy(true);
+    try {
+      await requestDocumentDeletion(
+        deleteTarget.document.id,
+        deleteReason.trim() || undefined,
+      );
+      toast({
+        title: "Deletion request submitted",
+        description: `${deleteTarget.fileName} will be removed once an administrator approves the request.`,
+        type: "success",
+      });
+      setDeleteTarget(null);
+      setDeleteReason("");
+      setSelected(null);
+    } catch (error) {
+      toast({
+        title: "Could not request deletion",
+        description:
+          error instanceof Error ? error.message : "Unable to submit deletion request.",
+        type: "error",
+      });
+    } finally {
+      setDeleteBusy(false);
+    }
   };
 
   const reprocess = async (document: DocumentRow) => {
@@ -929,6 +962,18 @@ export function DocumentIntelligencePage() {
                 Reprocess
               </Button>
             ) : null}
+            {selected && canProcess ? (
+              <Button
+                variant="danger"
+                size="md"
+                onClick={() => {
+                  setDeleteTarget(selected);
+                  setDeleteReason("");
+                }}
+              >
+                <Trash2 className="h-3.5 w-3.5" /> Request deletion
+              </Button>
+            ) : null}
             {selected?.linkedTradeId ? (
               <Link
                 to={`/trades/${selected.linkedTradeId}`}
@@ -945,6 +990,48 @@ export function DocumentIntelligencePage() {
         }
       >
         {selected ? <DocumentPreview document={selected} /> : null}
+      </Dialog>
+
+      <Dialog
+        open={deleteTarget !== null}
+        onClose={() => !deleteBusy && setDeleteTarget(null)}
+        title="Request document deletion"
+        description={
+          deleteTarget
+            ? `Ask an administrator to remove ${deleteTarget.fileName}. The document is hidden from the workspace after approval; audit history and linked evidence are preserved.`
+            : ""
+        }
+        footer={
+          <>
+            <Button
+              variant="ghost"
+              size="md"
+              disabled={deleteBusy}
+              onClick={() => setDeleteTarget(null)}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="danger"
+              size="md"
+              loading={deleteBusy}
+              onClick={() => void submitDeletionRequest()}
+            >
+              <Trash2 className="h-3.5 w-3.5" /> Submit for approval
+            </Button>
+          </>
+        }
+      >
+        <label className="block text-[11px] text-slate-400">
+          Reason (optional)
+          <Textarea
+            className="mt-1.5"
+            value={deleteReason}
+            onChange={(event) => setDeleteReason(event.target.value)}
+            placeholder="For example: uploaded the wrong file by mistake"
+            maxLength={1000}
+          />
+        </label>
       </Dialog>
     </div>
   );

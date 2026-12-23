@@ -109,6 +109,13 @@ class Trade(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     updated_by_id: Mapped[UUID | None] = mapped_column(
         Uuid(as_uuid=True), ForeignKey("users.id")
     )
+    deleted_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), index=True
+    )
+    deleted_by_id: Mapped[UUID | None] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("users.id")
+    )
+    deletion_reason: Mapped[str | None] = mapped_column(Text)
 
     match_results: Mapped[list["MatchResult"]] = relationship(
         back_populates="internal_trade"
@@ -147,8 +154,15 @@ class Document(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     extraction_confidence: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
     error_message: Mapped[str | None] = mapped_column(Text)
     processed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    deleted_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), index=True
+    )
+    deleted_by_id: Mapped[UUID | None] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("users.id")
+    )
+    deletion_reason: Mapped[str | None] = mapped_column(Text)
 
-    uploaded_by: Mapped[User | None] = relationship()
+    uploaded_by: Mapped[User | None] = relationship(foreign_keys=[uploaded_by_id])
     extracted_records: Mapped[list["ExtractedTradeRecord"]] = relationship(
         back_populates="document",
         cascade="all, delete-orphan",
@@ -387,3 +401,35 @@ class AuditEvent(UUIDPrimaryKeyMixin, Base):
     metadata_json: Mapped[dict[str, Any]] = mapped_column(
         "metadata", JSON, default=dict
     )
+
+
+class DeletionRequest(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    __tablename__ = "deletion_requests"
+
+    entity_type: Mapped[str] = mapped_column(String(16), nullable=False, index=True)
+    entity_id: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True), nullable=False, index=True
+    )
+    entity_label: Mapped[str] = mapped_column(String(255), nullable=False)
+    reason: Mapped[str | None] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="pending", index=True
+    )
+    requested_by_id: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("users.id"), nullable=False, index=True
+    )
+    requested_by: Mapped[User] = relationship(foreign_keys=[requested_by_id])
+    reviewed_by_id: Mapped[UUID | None] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("users.id")
+    )
+    reviewed_by: Mapped[User | None] = relationship(foreign_keys=[reviewed_by_id])
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    review_note: Mapped[str | None] = mapped_column(Text)
+
+    @property
+    def requested_by_name(self) -> str | None:
+        return self.requested_by.full_name if self.requested_by else None
+
+    @property
+    def reviewed_by_name(self) -> str | None:
+        return self.reviewed_by.full_name if self.reviewed_by else None

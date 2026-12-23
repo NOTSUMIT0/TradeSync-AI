@@ -345,3 +345,129 @@ def test_confirmation_workflow(auth_user, client: TestClient) -> None:
     assert detail.status_code == 200
     assert detail.json()["trade"]["id"] == trade["id"]
     assert len(detail.json()["history"]) == 3
+
+
+def test_admin_approved_document_and_trade_deletion_workflow(
+    auth_user, client: TestClient
+) -> None:
+    analyst = auth_user(UserRole.ANALYST)
+    admin = auth_user(UserRole.ADMIN)
+    viewer = auth_user(UserRole.VIEWER)
+    headers = analyst["headers"]
+
+    trade = client.post("/api/v1/trades", json=trade_payload(), headers=headers).json()
+    processed = _process_text(client, headers, confirmation_text(), "delete-me.txt")
+    document_id = processed["document"]["id"]
+    match_id = processed["match_results"][0]["id"]
+
+    # Viewers cannot request deletion, and non-admins cannot approve it.
+    viewer_request = client.post(
+        f"/api/v1/documents/{document_id}/deletion-request",
+        json={"reason": "not allowed"},
+        headers=viewer["headers"],
+    )
+    assert viewer_request.status_code == 403
+
+    doc_request = client.post(
+        f"/api/v1/documents/{document_id}/deletion-request",
+        json={"reason": "Uploaded accidentally"},
+        headers=headers,
+    )
+    assert doc_request.status_code == 200, doc_request.text
+    request_body = doc_request.json()
+    assert request_body["status"] == "pending"
+    assert request_body["entity_type"] == "document"
+    assert request_body["requested_by_id"] == analyst["id"]
+
+    duplicate = client.post(
+        f"/api/v1/documents/{document_id}/deletion-request",
+        json={"reason": "duplicate"},
+        headers=headers,
+    )
+    assert duplicate.status_code == 409
+
+    forbidden_approve = client.post(
+        f"/api/v1/deletion-requests/{request_body['id']}/approve",
+        json={"note": "self approve"},
+        headers=headers,
+    )
+    assert forbidden_approve.status_code == 403
+
+    # Until approved, the document remains visible and match data is intact.
+    assert (
+        client.get(f"/api/v1/documents/{document_id}", headers=headers).status_code
+        == 200
+    )
+    assert (
+        client.get(f"/api/v1/trades/{trade['id']}", headers=headers).status_code == 200
+    )
+
+    approved = client.post(
+        f"/api/v1/deletion-requests/{request_body['id']}/approve",
+        json={"note": "Confirmed accidental upload"},
+        headers=admin["headers"],
+    )
+    assert approved.status_code == 200, approved.text
+    assert approved.json()["status"] == "approved"
+    assert approved.json()["reviewed_by_id"] == admin["id"]
+
+    assert (
+        client.get(f"/api/v1/documents/{document_id}", headers=headers).status_code
+        == 404
+    )
+    documents = client.get("/api/v1/documents", headers=headers).json()
+    assert all(item["id"] != document_id for item in documents["items"])
+    assert client.get(f"/api/v1/matches/{match_id}", headers=headers).status_code == 404
+
+    trade_request = client.post(
+        f"/api/v1/trades/{trade['id']}/deletion-request",
+        json={"reason": "Duplicate trade in error"},
+        headers=headers,
+    )
+    assert trade_request.status_code == 200, trade_request.text
+    trade_request_id = trade_request.json()["id"]
+    trade_approved = client.post(
+        f"/api/v1/deletion-requests/{trade_request_id}/approve",
+        headers=admin["headers"],
+    )
+    assert trade_approved.status_code == 200, trade_approved.text
+    assert (
+        client.get(f"/api/v1/trades/{trade['id']}", headers=headers).status_code == 404
+    )
+    trades = client.get("/api/v1/trades", headers=headers).json()
+    assert all(item["id"] != trade["id"] for item in trades["items"])
+
+    # Rejected requests leave the item untouched and cannot be reviewed again.
+    other_trade = client.post(
+        "/api/v1/trades",
+        json=trade_payload(trade_reference="TS-DELETE-REJECT"),
+        headers=headers,
+    ).json()
+    reject_request = client.post(
+        f"/api/v1/trades/{other_trade['id']}/deletion-request",
+        json={"reason": "Need to retain"},
+        headers=headers,
+    ).json()
+    rejected = client.post(
+        f"/api/v1/deletion-requests/{reject_request['id']}/reject",
+        json={"note": "Keep for audit"},
+        headers=admin["headers"],
+    )
+    assert rejected.status_code == 200
+    assert rejected.json()["status"] == "rejected"
+    assert (
+        client.get(f"/api/v1/trades/{other_trade['id']}", headers=headers).status_code
+        == 200
+    )
+    again = client.post(
+        f"/api/v1/deletion-requests/{reject_request['id']}/approve",
+        headers=admin["headers"],
+    )
+    assert again.status_code == 409
+
+    audit = client.get(
+        "/api/v1/audit-logs",
+        params={"event_type": "Trade deleted", "page_size": 10},
+        headers=headers,
+    ).json()
+    assert audit["total"] >= 1

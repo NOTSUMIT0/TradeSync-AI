@@ -9,6 +9,7 @@ from app.core.errors import ConflictError, NotFoundError
 from app.db.models import Counterparty, Trade, User
 from app.db.session import get_db
 from app.schemas.common import PaginatedResponse
+from app.schemas.deletions import DeletionRequestCreate, DeletionRequestRead
 from app.schemas.trades import (
     MatchRequest,
     MatchResultRead,
@@ -16,6 +17,7 @@ from app.schemas.trades import (
     TradeRead,
 )
 from app.services.audit import record_audit
+from app.services.deletion_service import request_trade_deletion
 from app.services.matching_service import (
     get_extracted_record_or_404,
     run_matching_for_extracted_record,
@@ -37,7 +39,7 @@ def list_trades(
     db: Session = Depends(get_db),
     _: User = Depends(get_current_user),
 ) -> PaginatedResponse[TradeRead]:
-    filters = []
+    filters = [Trade.deleted_at.is_(None)]
     if q:
         pattern = f"%{q.strip()}%"
         filters.append(
@@ -89,7 +91,7 @@ def get_trade(
     trade = db.scalar(
         select(Trade)
         .options(joinedload(Trade.counterparty))
-        .where(Trade.id == trade_id)
+        .where(Trade.id == trade_id, Trade.deleted_at.is_(None))
     )
     if trade is None:
         raise NotFoundError(f"Trade {trade_id} not found")
@@ -200,3 +202,15 @@ def match_trade(
     )
     db.commit()
     return MatchResultRead.model_validate(match_result)
+
+
+@router.post("/{trade_id}/deletion-request", response_model=DeletionRequestRead)
+def request_trade_deletion_endpoint(
+    trade_id: UUID,
+    payload: DeletionRequestCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_reviewer),
+):
+    request = request_trade_deletion(db, trade_id, payload, current_user)
+    db.commit()
+    return request

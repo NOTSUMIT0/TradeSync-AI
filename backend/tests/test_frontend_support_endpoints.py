@@ -15,9 +15,7 @@ def test_users_endpoint_requires_auth_and_lists_users(client, auth_user, create_
         item["full_name"] for item in users
     )
 
-    filtered = client.get(
-        "/api/v1/auth/users?role=viewer", headers=user["headers"]
-    )
+    filtered = client.get("/api/v1/auth/users?role=viewer", headers=user["headers"])
     assert filtered.status_code == 200, filtered.text
     assert {item["role"] for item in filtered.json()} == {"viewer"}
 

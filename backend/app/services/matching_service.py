@@ -97,7 +97,10 @@ def run_matching_for_extracted_record(
         trade = db.scalar(
             select(Trade)
             .options(joinedload(Trade.counterparty))
-            .where(Trade.id == forced_internal_trade_id)
+            .where(
+                Trade.id == forced_internal_trade_id,
+                Trade.deleted_at.is_(None),
+            )
         )
         if trade is None:
             raise NotFoundError(f"Internal trade {forced_internal_trade_id} not found")
@@ -127,6 +130,7 @@ def run_matching_for_extracted_record(
             db.scalars(
                 select(Trade)
                 .options(joinedload(Trade.counterparty))
+                .where(Trade.deleted_at.is_(None))
                 .order_by(Trade.created_at, Trade.id)
             ).all()
         )

@@ -41,6 +41,17 @@ class DocumentStatus(StrEnum):
     FAILED = "failed"
 
 
+class DeletionRequestStatus(StrEnum):
+    PENDING = "pending"
+    APPROVED = "approved"
+    REJECTED = "rejected"
+
+
+class DeletionEntityType(StrEnum):
+    DOCUMENT = "document"
+    TRADE = "trade"
+
+
 class ExtractionStatus(StrEnum):
     VALID = "valid"
     INCOMPLETE = "incomplete"

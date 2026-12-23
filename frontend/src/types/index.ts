@@ -77,6 +77,26 @@ export interface UserRead {
   created_at: string;
 }
 
+export type DeletionEntityType = "document" | "trade";
+export type DeletionRequestStatus = "pending" | "approved" | "rejected";
+
+export interface DeletionRequestRead {
+  id: string;
+  entity_type: DeletionEntityType;
+  entity_id: string;
+  entity_label: string;
+  reason: string | null;
+  status: DeletionRequestStatus;
+  requested_by_id: string;
+  requested_by_name: string | null;
+  reviewed_by_id: string | null;
+  reviewed_by_name: string | null;
+  reviewed_at: string | null;
+  review_note: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface TokenResponse {
   access_token: string;
   token_type: string;
