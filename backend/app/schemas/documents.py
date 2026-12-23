@@ -7,6 +7,7 @@ from pydantic import BaseModel, ConfigDict
 
 from app.models.enums import (
     DocumentFormat,
+    DocumentSourceType,
     DocumentStatus,
     ExtractionStatus,
 )
@@ -19,6 +20,7 @@ class DocumentRead(BaseModel):
     id: UUID
     file_name: str
     format: DocumentFormat
+    source_type: DocumentSourceType = DocumentSourceType.EXTERNAL
     content_type: str | None = None
     size_bytes: int
     sha256: str

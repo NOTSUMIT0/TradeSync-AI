@@ -281,10 +281,12 @@ export function matchTrade(payload: {
 export function uploadDocument(
   file: File,
   category?: string,
+  sourceType: "internal" | "external" = "external",
 ): Promise<DocumentRead> {
   const formData = new FormData();
   formData.append("file", file);
   if (category) formData.append("category", category);
+  formData.append("source_type", sourceType);
   return request<DocumentRead>("/documents/upload", {
     method: "POST",
     formData,

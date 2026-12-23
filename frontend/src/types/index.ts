@@ -14,6 +14,8 @@ export type DocumentFormat =
   | "TXT"
   | "IMAGE";
 
+export type DocumentSourceType = "internal" | "external";
+
 export type DocumentStatus =
   | "uploaded"
   | "processing"
@@ -174,6 +176,7 @@ export interface DocumentRead {
   id: string;
   file_name: string;
   format: DocumentFormat;
+  source_type: DocumentSourceType;
   content_type: string | null;
   size_bytes: number;
   sha256: string;

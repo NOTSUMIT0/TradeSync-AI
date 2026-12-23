@@ -21,7 +21,7 @@ from app.core.errors import (
     ValidationError,
 )
 from app.db.models import Document, ExtractedTradeRecord, User
-from app.models.enums import DocumentFormat, DocumentStatus
+from app.models.enums import DocumentFormat, DocumentSourceType, DocumentStatus
 from app.services.audit import record_audit
 from app.services.extraction.parsers import parse_document_content
 from app.services.extraction.pipeline import run_extraction_pipeline
@@ -135,8 +135,15 @@ def upload_document(
     content_type: str | None,
     content: bytes,
     actor: User,
+    source_type: str = DocumentSourceType.EXTERNAL.value,
 ) -> Document:
     settings = get_settings()
+    try:
+        resolved_source_type = DocumentSourceType(source_type).value
+    except ValueError as exc:
+        raise ValidationError(
+            "Document source_type must be 'internal' or 'external'"
+        ) from exc
     sanitized_name = _sanitize_filename(file_name)
     max_bytes = settings.max_upload_size_mb * 1024 * 1024
     if not content:
@@ -163,6 +170,7 @@ def upload_document(
         file_name=sanitized_name,
         storage_path=str(destination),
         format=document_format.value,
+        source_type=resolved_source_type,
         content_type=content_type,
         size_bytes=len(content),
         sha256=checksum,
@@ -178,13 +186,14 @@ def upload_document(
         entity_type="document",
         entity_id=document.id,
         description=(
-            f"Document '{sanitized_name}' uploaded ({document_format.value}, "
-            f"{len(content)} bytes)."
+            f"{resolved_source_type.title()} document '{sanitized_name}' uploaded "
+            f"({document_format.value}, {len(content)} bytes)."
         ),
         actor=actor,
         metadata={
             "file_name": sanitized_name,
             "format": document_format.value,
+            "source_type": resolved_source_type,
             "size_bytes": len(content),
             "sha256": checksum,
         },
@@ -341,13 +350,31 @@ def process_document(
             },
         )
 
-    for record in records:
-        match_result, exception = run_matching_for_extracted_record(
-            db, record, actor=actor
+    if document.source_type == DocumentSourceType.EXTERNAL.value:
+        for record in records:
+            match_result, exception = run_matching_for_extracted_record(
+                db, record, actor=actor
+            )
+            match_results.append(match_result)
+            if exception is not None:
+                exceptions.append(exception)
+    else:
+        record_audit(
+            db,
+            event_type="Internal document processed",
+            entity_type="document",
+            entity_id=document.id,
+            description=(
+                f"Internal trade document '{document.file_name}' processed; "
+                "automatic matching was skipped for internal source documents."
+            ),
+            actor=actor,
+            metadata={
+                "document_id": str(document.id),
+                "source_type": document.source_type,
+                "extracted_records": len(records),
+            },
         )
-        match_results.append(match_result)
-        if exception is not None:
-            exceptions.append(exception)
 
     if confidences:
         average = (sum(confidences, Decimal("0")) / Decimal(len(confidences))).quantize(

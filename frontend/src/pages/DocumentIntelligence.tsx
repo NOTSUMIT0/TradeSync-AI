@@ -25,7 +25,7 @@ import {
   Upload,
   X,
 } from "lucide-react";
-import type { DocumentFormat } from "@/types";
+import type { DocumentFormat, DocumentSourceType } from "@/types";
 import { useApp } from "@/store/AppStore";
 import { getDocumentRows, type DocumentRow } from "@/lib/selectors";
 import {
@@ -125,6 +125,8 @@ export function DocumentIntelligencePage() {
   const [query, setQuery] = useState("");
   const [formatFilter, setFormatFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
+  const [sourceFilter, setSourceFilter] = useState<"all" | DocumentSourceType>("all");
+  const [documentSource, setDocumentSource] = useState<DocumentSourceType>("external");
   const [selected, setSelected] = useState<DocumentRow | null>(null);
 
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -154,6 +156,7 @@ export function DocumentIntelligencePage() {
       if (tab === "broker" && document.source !== "broker") return false;
       if (formatFilter !== "all" && document.format !== formatFilter) return false;
       if (statusFilter !== "all" && document.status !== statusFilter) return false;
+      if (sourceFilter !== "all" && document.document.source_type !== sourceFilter) return false;
       if (!q) return true;
       return [
         document.fileName,
@@ -167,7 +170,7 @@ export function DocumentIntelligencePage() {
         .toLowerCase()
         .includes(q);
     });
-  }, [documents, formatFilter, query, statusFilter, tab]);
+  }, [documents, formatFilter, query, sourceFilter, statusFilter, tab]);
 
   const stats = useMemo(() => {
     const processed = documents.filter((item) => item.status === "processed");
@@ -243,6 +246,7 @@ export function DocumentIntelligencePage() {
       const response = await actions.uploadAndProcessDocument(
         selectedFile,
         format ? categoryForFormat(format) : undefined,
+        documentSource,
       );
       if (progressTimer.current) {
         window.clearInterval(progressTimer.current);
@@ -355,9 +359,25 @@ export function DocumentIntelligencePage() {
         accessorFn: (row) => row.category,
         cell: ({ row }) => (
           <div>
-            <p className="text-[11px] text-slate-300">{row.original.category}</p>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <p className="text-[11px] text-slate-300">{row.original.category}</p>
+              <Badge
+                variant={
+                  row.original.document.source_type === "internal"
+                    ? "neutral"
+                    : "accent"
+                }
+                className="text-[8px] uppercase"
+              >
+                {row.original.document.source_type}
+              </Badge>
+            </div>
             <p className="mt-0.5 text-[9px] text-slate-600">
-              {row.original.source === "broker" ? "Matched confirmation" : "Manual upload"}
+              {row.original.document.source_type === "internal"
+                ? "Internal source · matching skipped"
+                : row.original.source === "broker"
+                  ? "Matched confirmation"
+                  : "Manual upload"}
             </p>
           </div>
         ),
@@ -517,17 +537,41 @@ export function DocumentIntelligencePage() {
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="text-[13px] font-semibold text-slate-100">
-                Upload a confirmation
+                Upload a trade document
               </h2>
               <p className="mt-0.5 text-[11px] text-slate-500">
-                Drag and drop a file, or browse. The backend validates, extracts
-                and runs deterministic matching after upload.
+                Choose whether the file is an internal trade record or an
+                external broker confirmation. External confirmations are
+                automatically matched after extraction.
               </p>
             </div>
             <div className="flex items-center gap-2">
               {!canProcess ? <Badge variant="warning" className="text-[9px]">Read-only role</Badge> : null}
               <Badge variant="outline" className="text-[9px]">Max {maxUploadMb} MB</Badge>
             </div>
+          </div>
+
+          <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-white/[0.06] bg-white/[0.02] p-2.5">
+            <span className="text-[10px] font-medium uppercase tracking-wider text-slate-500">
+              Document type
+            </span>
+            {(["external", "internal"] as DocumentSourceType[]).map((item) => (
+              <button
+                key={item}
+                type="button"
+                onClick={() => setDocumentSource(item)}
+                className={cn(
+                  "rounded-md border px-2.5 py-1 text-[10px] font-medium transition",
+                  documentSource === item
+                    ? "border-accent-500/40 bg-accent-500/15 text-accent-200"
+                    : "border-white/[0.07] bg-white/[0.02] text-slate-400 hover:text-slate-200",
+                )}
+              >
+                {item === "external"
+                  ? "External broker confirmation (match)"
+                  : "Internal trade document (no auto-match)"}
+              </button>
+            ))}
           </div>
 
           {!selectedFile && !result ? (
@@ -577,13 +621,15 @@ export function DocumentIntelligencePage() {
                   </p>
                   <p className="mt-0.5 text-[10px] text-slate-500">
                     {(selectedFile.size / 1024).toFixed(0)} KB ·{" "}
-                    {formatFromFile(selectedFile)} · ready to upload
+                    {formatFromFile(selectedFile)} · {documentSource} · ready to upload
                   </p>
                   <div className="mt-2 flex items-center gap-1.5">
                     <Badge variant="success">
                       <CheckCircle2 className="h-3 w-3" /> Accepted
                     </Badge>
-                    <Badge variant="outline">Queued</Badge>
+                    <Badge variant={documentSource === "internal" ? "neutral" : "accent"}>
+                      {documentSource === "internal" ? "Internal" : "External"}
+                    </Badge>
                   </div>
                 </div>
                 <Button
@@ -819,6 +865,20 @@ export function DocumentIntelligencePage() {
                 </option>
               ),
             )}
+          </Select>
+        </div>
+        <div>
+          <Label htmlFor="doc-source">Document type</Label>
+          <Select
+            id="doc-source"
+            value={sourceFilter}
+            onChange={(event) =>
+              setSourceFilter(event.target.value as "all" | DocumentSourceType)
+            }
+          >
+            <option value="all">All document types</option>
+            <option value="external">External confirmations</option>
+            <option value="internal">Internal trade documents</option>
           </Select>
         </div>
         <div>

@@ -100,6 +100,7 @@ interface AppActions {
   uploadAndProcessDocument: (
     file: File,
     category?: string,
+    sourceType?: "internal" | "external",
   ) => Promise<{
     document: DocumentRead;
     extractions: ExtractedTradeRecordRead[];
@@ -492,8 +493,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [applyWorkspace]);
 
   const uploadAndProcessDocument = useCallback(
-    async (file: File, category?: string) => {
-      const document = await uploadDocument(file, category);
+    async (
+      file: File,
+      category?: string,
+      sourceType: "internal" | "external" = "external",
+    ) => {
+      const document = await uploadDocument(file, category, sourceType);
       try {
         const result = await apiProcessDocument(document.id);
         await refresh();

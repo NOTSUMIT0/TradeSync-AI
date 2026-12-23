@@ -124,6 +124,13 @@ class Document(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     file_name: Mapped[str] = mapped_column(String(255), nullable=False)
     storage_path: Mapped[str] = mapped_column(String(512), nullable=False)
     format: Mapped[str] = mapped_column(String(16), nullable=False, index=True)
+    source_type: Mapped[str] = mapped_column(
+        String(16),
+        nullable=False,
+        default="external",
+        server_default="external",
+        index=True,
+    )
     content_type: Mapped[str | None] = mapped_column(String(128))
     size_bytes: Mapped[int] = mapped_column(BigInteger, nullable=False)
     sha256: Mapped[str] = mapped_column(String(64), nullable=False, index=True)

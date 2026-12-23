@@ -479,3 +479,64 @@ def test_oversized_upload_is_rejected(auth_user, client: TestClient) -> None:
         headers=headers,
     )
     assert response.status_code == 413
+
+
+def test_document_source_type_classification_and_internal_matching_skip(
+    auth_user, client: TestClient
+) -> None:
+    headers = auth_user(UserRole.ANALYST)["headers"]
+    internal_upload = client.post(
+        "/api/v1/documents/upload",
+        files={
+            "file": (
+                "internal-book.txt",
+                confirmation_text().encode(),
+                "text/plain",
+            )
+        },
+        data={"source_type": "internal"},
+        headers=headers,
+    )
+    assert internal_upload.status_code == 201, internal_upload.text
+    internal_doc = internal_upload.json()
+    assert internal_doc["source_type"] == "internal"
+
+    external_upload = client.post(
+        "/api/v1/documents/upload",
+        files={
+            "file": (
+                "broker-confirmation.txt",
+                confirmation_text().encode(),
+                "text/plain",
+            )
+        },
+        headers=headers,
+    )
+    assert external_upload.status_code == 201, external_upload.text
+    assert external_upload.json()["source_type"] == "external"
+
+    bad_source = client.post(
+        "/api/v1/documents/upload",
+        files={"file": ("bad.txt", b"hello", "text/plain")},
+        data={"source_type": "unknown"},
+        headers=headers,
+    )
+    assert bad_source.status_code == 422
+
+    internal_filter = client.get(
+        "/api/v1/documents?source_type=internal", headers=headers
+    )
+    assert internal_filter.status_code == 200
+    assert [item["id"] for item in internal_filter.json()["items"]] == [
+        internal_doc["id"]
+    ]
+
+    processed = client.post(
+        f"/api/v1/documents/{internal_doc['id']}/process", headers=headers
+    )
+    assert processed.status_code == 200, processed.text
+    result = processed.json()
+    assert result["document"]["status"] == "processed"
+    assert len(result["extractions"]) == 1
+    assert result["match_results"] == []
+    assert result["exception_ids"] == []

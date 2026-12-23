@@ -29,6 +29,11 @@ class DocumentFormat(StrEnum):
     IMAGE = "IMAGE"
 
 
+class DocumentSourceType(StrEnum):
+    INTERNAL = "internal"
+    EXTERNAL = "external"
+
+
 class DocumentStatus(StrEnum):
     UPLOADED = "uploaded"
     PROCESSING = "processing"

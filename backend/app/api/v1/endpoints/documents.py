@@ -32,6 +32,7 @@ router = APIRouter(prefix="/documents")
 async def upload_document_endpoint(
     file: UploadFile = File(...),
     category: str | None = Form(default=None),
+    source_type: str = Form(default="external"),
     db: Session = Depends(get_db),
     current_user: User = Depends(require_reviewer),
 ) -> Document:
@@ -45,6 +46,7 @@ async def upload_document_endpoint(
             content_type=file.content_type,
             content=content,
             actor=current_user,
+            source_type=source_type,
         )
         if category:
             document.category = category.strip()[:64]
@@ -59,6 +61,7 @@ def list_documents(
     q: str | None = Query(default=None),
     doc_status: str | None = Query(default=None, alias="status"),
     document_format: str | None = Query(default=None, alias="format"),
+    source_type: str | None = Query(default=None),
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=20, ge=1, le=100),
     db: Session = Depends(get_db),
@@ -71,6 +74,8 @@ def list_documents(
         filters.append(Document.status == doc_status)
     if document_format:
         filters.append(func.upper(Document.format) == document_format.upper())
+    if source_type:
+        filters.append(Document.source_type == source_type.strip().lower())
 
     base_query = select(Document)
     count_query = select(func.count(Document.id))
