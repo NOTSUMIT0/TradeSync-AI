@@ -8,7 +8,7 @@ import { ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const fieldStyles =
-  "w-full rounded-lg border border-white/[0.08] bg-ink-950/70 text-sm text-slate-100 outline-none transition placeholder:text-slate-600 focus:border-accent-500/50 focus:ring-2 focus:ring-accent-500/15 disabled:cursor-not-allowed disabled:opacity-50";
+  "w-full rounded-lg border border-white/[0.09] bg-ink-950/70 text-sm text-slate-100 outline-none transition placeholder:text-slate-600 focus:border-white/30 focus:ring-2 focus:ring-white/10 disabled:cursor-not-allowed disabled:opacity-50";
 
 export const Input = forwardRef<
   HTMLInputElement,

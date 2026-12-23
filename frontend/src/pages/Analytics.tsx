@@ -57,22 +57,7 @@ import { Tabs } from "@/components/ui/tabs";
 import { useToast } from "@/components/ui/toast";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
-
-const CATEGORY_COLORS = [
-  "#fbbf24",
-  "#fb7185",
-  "#22d3ee",
-  "#a78bfa",
-  "#94a3b8",
-  "#f472b6",
-];
-
-const RISK_COLORS: Record<string, string> = {
-  critical: "#f43f5e",
-  high: "#fb7185",
-  medium: "#fbbf24",
-  low: "#34d399",
-};
+import { CATEGORY_COLORS, CHART, RISK_COLORS } from "@/lib/chartTheme";
 
 export function AnalyticsPage() {
   const { state } = useApp();
@@ -182,7 +167,7 @@ export function AnalyticsPage() {
               {state.extractedRecords.length} extracted records ·{" "}
               {state.trades.length} internal trades
             </span>
-            <span className="rounded border border-accent-500/20 bg-accent-500/[0.05] px-2 py-1 text-accent-300">
+            <span className="rounded border border-white/[0.1] bg-white/[0.03] px-2 py-1 text-slate-300">
               Live API data
             </span>
           </div>
@@ -272,12 +257,12 @@ export function AnalyticsPage() {
                 margin={{ top: 8, right: 4, left: -24, bottom: 0 }}
               >
                 <CartesianGrid
-                  stroke="rgba(148,163,184,0.06)"
+                  stroke={CHART.grid}
                   vertical={false}
                 />
                 <XAxis
                   dataKey="label"
-                  tick={{ fontSize: 9, fill: "#64748b" }}
+                  tick={{ fontSize: 9, fill: CHART.axis }}
                   tickLine={false}
                   axisLine={false}
                   interval="preserveStartEnd"
@@ -285,20 +270,20 @@ export function AnalyticsPage() {
                 />
                 <YAxis
                   allowDecimals={false}
-                  tick={{ fontSize: 9, fill: "#64748b" }}
+                  tick={{ fontSize: 9, fill: CHART.axis }}
                   tickLine={false}
                   axisLine={false}
                   width={44}
                 />
                 <Tooltip
                   content={<ChartTooltip />}
-                  cursor={{ fill: "rgba(255,255,255,0.03)" }}
+                  cursor={{ fill: CHART.cursor }}
                 />
                 <Bar
                   dataKey="matched"
                   name="Matched"
                   stackId="volume"
-                  fill="#34d399"
+                  fill={CHART.success}
                   fillOpacity={0.8}
                   barSize={period === "daily" ? 12 : 36}
                 />
@@ -306,7 +291,7 @@ export function AnalyticsPage() {
                   dataKey="exceptions"
                   name="Exceptions"
                   stackId="volume"
-                  fill="#fb7185"
+                  fill={CHART.critical}
                   fillOpacity={0.85}
                   barSize={period === "daily" ? 12 : 36}
                 />
@@ -314,7 +299,7 @@ export function AnalyticsPage() {
                   dataKey="pending"
                   name="Pending"
                   stackId="volume"
-                  fill="#22d3ee"
+                  fill={CHART.neutral}
                   fillOpacity={0.35}
                   radius={[3, 3, 0, 0]}
                   barSize={period === "daily" ? 12 : 36}
@@ -325,9 +310,9 @@ export function AnalyticsPage() {
           <div className="mt-2">
             <ChartLegend
               items={[
-                { label: "Matched", color: "#34d399" },
-                { label: "Exceptions", color: "#fb7185" },
-                { label: "Pending / unlinked", color: "#22d3ee" },
+                { label: "Matched", color: CHART.success },
+                { label: "Exceptions", color: CHART.critical },
+                { label: "Pending / unlinked", color: CHART.neutral },
               ]}
             />
           </div>
@@ -353,7 +338,7 @@ export function AnalyticsPage() {
                   {risk.map((item) => (
                     <Cell
                       key={item.name}
-                      fill={RISK_COLORS[item.name] ?? "#64748b"}
+                      fill={RISK_COLORS[item.name] ?? CHART.neutral}
                     />
                   ))}
                 </Pie>
@@ -378,7 +363,7 @@ export function AnalyticsPage() {
                 <span className="flex items-center gap-1.5 capitalize text-slate-400">
                   <span
                     className="h-1.5 w-1.5 rounded-full"
-                    style={{ backgroundColor: RISK_COLORS[item.name] ?? "#64748b" }}
+                    style={{ backgroundColor: RISK_COLORS[item.name] ?? CHART.neutral }}
                   />
                   {item.name}
                 </span>
@@ -398,7 +383,7 @@ export function AnalyticsPage() {
               items={[
                 {
                   label: "Latest",
-                  color: "#22d3ee",
+                  color: CHART.neutral,
                   value: formatPercent(rateTrend[rateTrend.length - 1].rate),
                 },
               ]}
@@ -411,16 +396,10 @@ export function AnalyticsPage() {
                 data={rateTrend}
                 margin={{ top: 8, right: 4, left: -18, bottom: 0 }}
               >
-                <defs>
-                  <linearGradient id="rateFill" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#22d3ee" stopOpacity={0.22} />
-                    <stop offset="100%" stopColor="#22d3ee" stopOpacity={0} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid stroke="rgba(148,163,184,0.06)" vertical={false} />
+                <CartesianGrid stroke={CHART.grid} vertical={false} />
                 <XAxis
                   dataKey="label"
-                  tick={{ fontSize: 9, fill: "#64748b" }}
+                  tick={{ fontSize: 9, fill: CHART.axis }}
                   tickLine={false}
                   axisLine={false}
                   interval="preserveStartEnd"
@@ -428,7 +407,7 @@ export function AnalyticsPage() {
                 />
                 <YAxis
                   domain={[0, 100]}
-                  tick={{ fontSize: 9, fill: "#64748b" }}
+                  tick={{ fontSize: 9, fill: CHART.axis }}
                   tickLine={false}
                   axisLine={false}
                   width={44}
@@ -436,15 +415,16 @@ export function AnalyticsPage() {
                 />
                 <Tooltip
                   content={<ChartTooltip suffix="%" />}
-                  cursor={{ stroke: "rgba(255,255,255,0.08)" }}
+                  cursor={{ stroke: CHART.cursorStroke }}
                 />
                 <Area
                   type="monotone"
                   dataKey="rate"
                   name="Match rate"
-                  stroke="#22d3ee"
+                  stroke={CHART.neutralStrong}
                   strokeWidth={1.8}
-                  fill="url(#rateFill)"
+                  fill={CHART.neutralStrong}
+                  fillOpacity={0.08}
                 />
               </AreaChart>
             </ResponsiveContainer>
@@ -468,7 +448,7 @@ export function AnalyticsPage() {
                 margin={{ top: 4, right: 18, left: 0, bottom: 0 }}
               >
                 <CartesianGrid
-                  stroke="rgba(148,163,184,0.05)"
+                  stroke={CHART.grid}
                   horizontal={false}
                 />
                 <XAxis type="number" hide allowDecimals={false} />
@@ -476,19 +456,19 @@ export function AnalyticsPage() {
                   type="category"
                   dataKey="name"
                   width={126}
-                  tick={{ fontSize: 9, fill: "#94a3b8" }}
+                  tick={{ fontSize: 9, fill: CHART.axisStrong }}
                   tickLine={false}
                   axisLine={false}
                 />
                 <Tooltip
                   content={<ChartTooltip />}
-                  cursor={{ fill: "rgba(255,255,255,0.03)" }}
+                  cursor={{ fill: CHART.cursor }}
                 />
                 <Bar dataKey="value" name="Exceptions" barSize={12} radius={[0, 3, 3, 0]}>
                   <LabelList
                     dataKey="value"
                     position="right"
-                    style={{ fill: "#94a3b8", fontSize: 9 }}
+                    style={{ fill: CHART.axisStrong, fontSize: 9 }}
                   />
                   {distribution.map((item, index) => (
                     <Cell
@@ -522,12 +502,12 @@ export function AnalyticsPage() {
                   margin={{ top: 4, right: 34, left: 0, bottom: 0 }}
                 >
                   <CartesianGrid
-                    stroke="rgba(148,163,184,0.05)"
+                    stroke={CHART.grid}
                     horizontal={false}
                   />
                   <XAxis
                     type="number"
-                    tick={{ fontSize: 9, fill: "#64748b" }}
+                    tick={{ fontSize: 9, fill: CHART.axis }}
                     tickLine={false}
                     axisLine={false}
                     tickFormatter={(value: number) => `${value}h`}
@@ -536,13 +516,13 @@ export function AnalyticsPage() {
                     type="category"
                     dataKey="category"
                     width={126}
-                    tick={{ fontSize: 9, fill: "#94a3b8" }}
+                    tick={{ fontSize: 9, fill: CHART.axisStrong }}
                     tickLine={false}
                     axisLine={false}
                   />
                   <Tooltip
                     content={<ChartTooltip suffix="h" />}
-                    cursor={{ fill: "rgba(255,255,255,0.03)" }}
+                    cursor={{ fill: CHART.cursor }}
                   />
                   <Bar
                     dataKey="hours"
@@ -554,7 +534,7 @@ export function AnalyticsPage() {
                       dataKey="hours"
                       position="right"
                       formatter={(value: number) => `${value.toFixed(1)}h`}
-                      style={{ fill: "#94a3b8", fontSize: 9 }}
+                      style={{ fill: CHART.axisStrong, fontSize: 9 }}
                     />
                     {resolution.map((item, index) => (
                       <Cell
@@ -603,7 +583,7 @@ export function AnalyticsPage() {
                   </div>
                   <div className="h-1.5 overflow-hidden rounded-full bg-white/[0.05]">
                     <div
-                      className="h-full rounded-full bg-gradient-to-r from-accent-600/70 to-accent-400"
+                      className="h-full rounded-full bg-slate-400"
                       style={{
                         width: `${(item.exposure / maxExposure) * 100}%`,
                       }}
@@ -634,7 +614,7 @@ export function AnalyticsPage() {
         <div className="scrollbar-thin overflow-x-auto">
           <table className="w-full min-w-[680px] text-left">
             <thead>
-              <tr className="border-b border-white/[0.05] bg-white/[0.012] text-[9px] uppercase tracking-[0.12em] text-slate-600">
+              <tr className="border-b border-white/[0.05] bg-white/[0.02] text-[9px] uppercase tracking-[0.12em] text-slate-600">
                 <th className="px-5 py-2.5 font-semibold">Category</th>
                 <th className="px-4 py-2.5 font-semibold">Total</th>
                 <th className="px-4 py-2.5 font-semibold">Open</th>
@@ -693,7 +673,7 @@ export function AnalyticsPage() {
                       <span className="inline-flex items-center gap-2">
                         <span className="h-1 w-16 overflow-hidden rounded-full bg-white/[0.05]">
                           <span
-                            className="block h-full rounded-full bg-accent-500/70"
+                            className="block h-full rounded-full bg-slate-400"
                             style={{
                               width: `${(item.value / Math.max(1, totalExceptions)) * 100}%`,
                             }}

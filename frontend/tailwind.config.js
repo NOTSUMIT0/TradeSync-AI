@@ -1,48 +1,63 @@
 /** @type {import('tailwindcss').Config} */
+import colors from "tailwindcss/colors";
+
 export default {
   darkMode: "class",
   content: ["./index.html", "./src/**/*.{ts,tsx}"],
   theme: {
     extend: {
       colors: {
+        // Keep the legacy slate scale within the monochrome grey foundation.
+        slate: colors.neutral,
+        // Neutral near-black / charcoal / grey foundation.
         ink: {
-          975: "#05080f",
-          950: "#070b14",
-          900: "#0a101c",
-          850: "#0d1422",
-          800: "#111a2b",
-          700: "#182238",
-          600: "#22304c",
-          500: "#31415f",
+          975: "#0a0a0b",
+          950: "#0f0f11",
+          900: "#161618",
+          850: "#1b1b1e",
+          800: "#232327",
+          700: "#2d2d32",
+          600: "#3d3d44",
+          500: "#55555e",
         },
+        // Monochrome accent: white/grey hierarchy for all non-semantic UI.
         accent: {
-          50: "#ecfeff",
-          100: "#cffafe",
-          200: "#a5f3fc",
-          300: "#67e8f9",
-          400: "#22d3ee",
-          500: "#06b6d4",
-          600: "#0891b2",
+          50: "#ffffff",
+          100: "#f4f4f5",
+          200: "#e4e4e7",
+          300: "#d4d4d8",
+          400: "#e4e4e7",
+          500: "#d4d4d8",
+          600: "#a1a1aa",
         },
+        // Semantic colours only: green = success, amber = warning, red = critical.
         positive: {
-          400: "#34d399",
-          500: "#10b981",
-          600: "#059669",
+          300: "#86efac",
+          400: "#4ade80",
+          500: "#22c55e",
+          600: "#16a34a",
         },
         caution: {
+          300: "#fcd34d",
           400: "#fbbf24",
           500: "#f59e0b",
           600: "#d97706",
         },
         critical: {
-          400: "#fb7185",
-          500: "#f43f5e",
-          600: "#e11d48",
+          300: "#fca5a5",
+          400: "#f87171",
+          500: "#ef4444",
+          600: "#dc2626",
         },
+      },
+      borderRadius: {
+        lg: "0.5rem",
+        xl: "0.5rem",
+        "2xl": "0.625rem",
       },
       fontFamily: {
         sans: [
-          "Inter",
+          "Open Sans",
           "ui-sans-serif",
           "system-ui",
           "-apple-system",
@@ -52,9 +67,9 @@ export default {
         mono: ["JetBrains Mono", "SFMono-Regular", "Consolas", "monospace"],
       },
       boxShadow: {
-        card: "0 1px 0 0 rgba(255,255,255,0.03) inset, 0 12px 32px -18px rgba(0,0,0,0.7)",
-        popover: "0 24px 60px -20px rgba(0,0,0,0.85)",
-        glow: "0 0 0 1px rgba(34,211,238,0.18), 0 0 28px -8px rgba(34,211,238,0.35)",
+        card: "0 1px 2px 0 rgba(0,0,0,0.35)",
+        popover: "0 14px 36px -16px rgba(0,0,0,0.8)",
+        glow: "none",
       },
       keyframes: {
         "fade-up": {
@@ -70,7 +85,7 @@ export default {
         },
       },
       animation: {
-        "fade-up": "fade-up 0.28s ease-out both",
+        "fade-up": "fade-up 0.22s ease-out both",
         shimmer: "shimmer 1.6s infinite",
         "pulse-soft": "pulse-soft 2s ease-in-out infinite",
       },

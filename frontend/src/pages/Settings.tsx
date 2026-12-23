@@ -71,7 +71,7 @@ function ToggleRow({
         <span
           className={cn(
             "relative h-5 w-9 rounded-full border border-white/[0.08] bg-white/[0.06] transition",
-            "peer-checked:border-accent-500/40 peer-checked:bg-accent-500/80",
+            "peer-checked:border-white/20 peer-checked:bg-slate-300",
             "peer-focus-visible:ring-2 peer-focus-visible:ring-accent-400/40",
             "after:absolute after:left-[3px] after:top-[3px] after:h-3.5 after:w-3.5",
             "after:rounded-full after:bg-slate-400 after:transition after:content-['']",
@@ -222,8 +222,8 @@ export function SettingsPage() {
         }
       />
 
-      <div className="mb-4 flex items-start gap-2 rounded-xl border border-accent-500/15 bg-accent-500/[0.04] px-4 py-3">
-        <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent-300/80" />
+      <div className="mb-4 flex items-start gap-2 rounded-lg border border-white/[0.08] bg-white/[0.03] px-4 py-3">
+        <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-400" />
         <p className="text-[10px] leading-relaxed text-slate-400">
           Matching tolerances, risk thresholds, dual-approval policy, upload
           limits and FX rates are configured by the backend environment and are
@@ -235,7 +235,7 @@ export function SettingsPage() {
         <Card>
           <CardHeader>
             <div className="flex items-center gap-2.5">
-              <span className="flex h-7 w-7 items-center justify-center rounded-md border border-accent-500/20 bg-accent-500/[0.06] text-accent-300">
+              <span className="flex h-7 w-7 items-center justify-center rounded-md border border-white/[0.1] bg-white/[0.04] text-slate-300">
                 <UserRound className="h-3.5 w-3.5" />
               </span>
               <div>
@@ -296,7 +296,7 @@ export function SettingsPage() {
         <Card>
           <CardHeader>
             <div className="flex items-center gap-2.5">
-              <span className="flex h-7 w-7 items-center justify-center rounded-md border border-accent-500/20 bg-accent-500/[0.06] text-accent-300">
+              <span className="flex h-7 w-7 items-center justify-center rounded-md border border-white/[0.1] bg-white/[0.04] text-slate-300">
                 <Bell className="h-3.5 w-3.5" />
               </span>
               <div>
@@ -398,7 +398,7 @@ export function SettingsPage() {
                     className={cn(
                       "px-2.5 py-1.5 text-[10px] font-medium transition",
                       application.animations === option.value
-                        ? "bg-accent-500/15 text-accent-200"
+                        ? "bg-white/10 text-slate-200"
                         : "text-slate-500 hover:text-slate-300",
                     )}
                   >
@@ -413,7 +413,7 @@ export function SettingsPage() {
         <Card>
           <CardHeader>
             <div className="flex items-center gap-2.5">
-              <span className="flex h-7 w-7 items-center justify-center rounded-md border border-accent-500/20 bg-accent-500/[0.06] text-accent-300">
+              <span className="flex h-7 w-7 items-center justify-center rounded-md border border-white/[0.1] bg-white/[0.04] text-slate-300">
                 <SlidersHorizontal className="h-3.5 w-3.5" />
               </span>
               <div>
@@ -493,7 +493,7 @@ export function SettingsPage() {
             </div>
             <div className="flex items-center justify-between rounded-lg border border-white/[0.06] bg-white/[0.02] px-3 py-2.5">
               <div className="flex items-center gap-2">
-                <Workflow className="h-3.5 w-3.5 text-accent-300/80" />
+                <Workflow className="h-3.5 w-3.5 text-slate-400" />
                 <div>
                   <p className="text-[11px] font-medium text-slate-300">
                     Dual approval required
@@ -514,7 +514,7 @@ export function SettingsPage() {
             </div>
             <div className="flex items-center justify-between rounded-lg border border-white/[0.06] bg-white/[0.02] px-3 py-2.5">
               <div className="flex items-center gap-2">
-                <Database className="h-3.5 w-3.5 text-accent-300/80" />
+                <Database className="h-3.5 w-3.5 text-slate-400" />
                 <div>
                   <p className="text-[11px] font-medium text-slate-300">
                     Maximum upload size
@@ -534,7 +534,7 @@ export function SettingsPage() {
         <Card>
           <CardHeader>
             <div className="flex items-center gap-2.5">
-              <span className="flex h-7 w-7 items-center justify-center rounded-md border border-accent-500/20 bg-accent-500/[0.06] text-accent-300">
+              <span className="flex h-7 w-7 items-center justify-center rounded-md border border-white/[0.1] bg-white/[0.04] text-slate-300">
                 <ShieldCheck className="h-3.5 w-3.5" />
               </span>
               <div>
@@ -576,7 +576,7 @@ export function SettingsPage() {
         <Card>
           <CardHeader>
             <div className="flex items-center gap-2.5">
-              <span className="flex h-7 w-7 items-center justify-center rounded-md border border-accent-500/20 bg-accent-500/[0.06] text-accent-300">
+              <span className="flex h-7 w-7 items-center justify-center rounded-md border border-white/[0.1] bg-white/[0.04] text-slate-300">
                 <Users className="h-3.5 w-3.5" />
               </span>
               <div>
@@ -605,7 +605,7 @@ export function SettingsPage() {
                     <p className="truncate text-[11px] font-medium text-slate-200">
                       {user.full_name}
                       {user.id === state.currentUser?.id ? (
-                        <span className="ml-1.5 text-[9px] font-normal text-accent-300">
+                        <span className="ml-1.5 text-[9px] font-normal text-slate-300">
                           you
                         </span>
                       ) : null}
@@ -632,7 +632,7 @@ export function SettingsPage() {
         </Card>
       </div>
 
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/[0.06] bg-ink-900/60 px-4 py-3">
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-white/[0.06] bg-ink-900 px-4 py-3">
         <div className="flex items-center gap-2 text-[10px] text-slate-500">
           <ShieldCheck className="h-3.5 w-3.5 text-positive-400/70" />
           Server configuration is loaded from the authenticated API. Browser

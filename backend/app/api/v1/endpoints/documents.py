@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, File, Form, Query, UploadFile, status
+from fastapi import APIRouter, Body, Depends, File, Form, Query, UploadFile, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
@@ -14,6 +14,7 @@ from app.schemas.documents import (
     DocumentDetail,
     DocumentRead,
     ExtractedTradeRecordRead,
+    ProcessDocumentRequest,
     ProcessDocumentResponse,
 )
 from app.schemas.trades import MatchResultRead
@@ -126,12 +127,17 @@ def get_document(
 @router.post("/{document_id}/process", response_model=ProcessDocumentResponse)
 def process_document_endpoint(
     document_id: UUID,
+    payload: ProcessDocumentRequest | None = Body(default=None),
     db: Session = Depends(get_db),
     current_user: User = Depends(require_reviewer),
 ) -> ProcessDocumentResponse:
     document = get_document_or_404(db, document_id)
     document, records, match_results, exceptions = process_document(
-        db, document, actor=current_user
+        db,
+        document,
+        actor=current_user,
+        forced_internal_trade_id=payload.internal_trade_id if payload else None,
+        run_matching=not payload.skip_matching if payload else True,
     )
     db.commit()
     exception_ids = {exception.id for exception in exceptions}

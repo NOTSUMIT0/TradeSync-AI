@@ -45,7 +45,7 @@ export function Tabs<T extends string>({
                 className={cn(
                   "rounded px-1.5 py-0.5 text-[10px] tabular-nums",
                   value === item.value
-                    ? "bg-accent-500/15 text-accent-200"
+                    ? "bg-white/10 text-slate-200"
                     : "bg-white/[0.06] text-slate-500",
                 )}
               >
@@ -75,7 +75,7 @@ export function Tabs<T extends string>({
           className={cn(
             "relative -mb-px inline-flex items-center gap-1.5 whitespace-nowrap border-b-2 pb-2.5 pt-1 text-xs font-medium transition",
             value === item.value
-              ? "border-accent-400 text-white"
+              ? "border-slate-200 text-white"
               : "border-transparent text-slate-500 hover:text-slate-300",
           )}
         >

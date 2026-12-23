@@ -354,7 +354,7 @@ export function ExceptionDetailPage() {
       />
 
       {isResolved ? (
-        <div className="mb-4 flex flex-wrap items-start gap-3 rounded-xl border border-positive-500/20 bg-positive-500/[0.045] px-4 py-3">
+        <div className="mb-4 flex flex-wrap items-start gap-3 rounded-lg border border-positive-500/20 bg-positive-500/[0.045] px-4 py-3">
           <CheckCircle2 className="mt-0.5 h-4 w-4 text-positive-400" />
           <div className="min-w-0 flex-1">
             <p className="text-xs font-medium text-positive-300">
@@ -390,7 +390,7 @@ export function ExceptionDetailPage() {
               {exception.match.fields.length > 0 ? (
                 <button
                   onClick={() => setShowAllFields((value) => !value)}
-                  className="text-[10px] font-medium text-accent-300 transition hover:text-accent-200"
+                  className="text-[10px] font-medium text-slate-300 transition hover:text-slate-200"
                 >
                   {showAllFields ? "Show discrepant fields" : "Show all fields"}
                 </button>
@@ -400,7 +400,7 @@ export function ExceptionDetailPage() {
               <div className="scrollbar-thin overflow-x-auto">
                 <table className="w-full min-w-[640px] text-left">
                   <thead>
-                    <tr className="border-b border-white/[0.05] bg-white/[0.012] text-[9px] uppercase tracking-[0.12em] text-slate-600">
+                    <tr className="border-b border-white/[0.05] bg-white/[0.02] text-[9px] uppercase tracking-[0.12em] text-slate-600">
                       <th className="px-5 py-2.5 font-semibold">Field</th>
                       <th className="px-4 py-2.5 font-semibold">Internal / expected</th>
                       <th className="px-4 py-2.5 font-semibold">Broker confirmed</th>
@@ -480,7 +480,7 @@ export function ExceptionDetailPage() {
           <Card>
             <CardHeader className="items-center">
               <div className="flex items-center gap-2">
-                <span className="flex h-6 w-6 items-center justify-center rounded-md border border-[#a78bfa]/25 bg-[#a78bfa]/10 text-[#a78bfa]">
+                <span className="flex h-6 w-6 items-center justify-center rounded-md border border-white/[0.1] bg-white/[0.05] text-slate-300">
                   <Sparkles className="h-3.5 w-3.5" />
                 </span>
                 <div>
@@ -616,7 +616,7 @@ export function ExceptionDetailPage() {
                   ))}
                 </div>
                 <span
-                  className="absolute -top-1 h-4 w-0.5 rounded bg-white shadow-[0_0_6px_rgba(255,255,255,0.7)]"
+                  className="absolute -top-1 h-4 w-0.5 rounded bg-white"
                   style={{
                     left: `calc(${Math.min(100, exception.riskScore)}% - 1px)`,
                   }}
@@ -804,7 +804,7 @@ export function ExceptionDetailPage() {
               {trade ? (
                 <Link
                   to={`/trades/${trade.id}`}
-                  className="text-[10px] text-accent-300 transition hover:text-accent-200"
+                  className="text-[10px] text-slate-300 transition hover:text-slate-200"
                 >
                   Open
                 </Link>
@@ -920,7 +920,7 @@ export function ExceptionDetailPage() {
               <CardTitle>Recent audit events</CardTitle>
               <Link
                 to="/audit"
-                className="text-[10px] text-accent-300 transition hover:text-accent-200"
+                className="text-[10px] text-slate-300 transition hover:text-slate-200"
               >
                 View all
               </Link>

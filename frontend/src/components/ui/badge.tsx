@@ -11,13 +11,12 @@ type BadgeVariant =
   | "outline";
 
 const styles: Record<BadgeVariant, string> = {
-  neutral: "border-white/[0.08] bg-white/[0.05] text-slate-300",
-  accent: "border-accent-500/25 bg-accent-500/10 text-accent-200",
+  neutral: "border-white/[0.09] bg-white/[0.05] text-slate-300",
+  accent: "border-white/[0.14] bg-white/[0.07] text-slate-200",
   success: "border-positive-500/25 bg-positive-500/10 text-positive-400",
   warning: "border-caution-500/25 bg-caution-500/10 text-caution-400",
   danger: "border-critical-500/25 bg-critical-500/10 text-critical-400",
-  critical:
-    "border-critical-500/40 bg-critical-500/15 text-critical-300 shadow-[0_0_16px_-6px_rgba(244,63,94,0.5)]",
+  critical: "border-critical-500/40 bg-critical-500/15 text-critical-300",
   outline: "border-white/[0.12] bg-transparent text-slate-400",
 };
 

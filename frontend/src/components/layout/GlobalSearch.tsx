@@ -8,11 +8,10 @@ import { Link } from "react-router-dom";
 import {
   AlertOctagon,
   ArrowRight,
+  Check,
   CheckCheck,
-  FileSearch,
   GitCompareArrows,
   Search,
-  ShieldAlert,
 } from "lucide-react";
 import type { AppState } from "@/types";
 import { cn, formatDateTime, timeAgo } from "@/lib/utils";
@@ -134,7 +133,7 @@ export function GlobalSearch({
           }}
           placeholder="Search trades, exceptions, counterparties…"
           aria-label="Global search"
-          className="h-9 w-full rounded-lg border border-white/[0.07] bg-ink-950/60 pl-9 pr-12 text-xs text-slate-200 outline-none transition placeholder:text-slate-600 focus:border-accent-500/40 focus:bg-ink-950 focus:ring-2 focus:ring-accent-500/10"
+          className="h-9 w-full rounded-lg border border-white/[0.08] bg-ink-975/60 pl-9 pr-12 text-xs text-slate-200 outline-none transition placeholder:text-slate-600 focus:border-white/25 focus:bg-ink-975 focus:ring-2 focus:ring-white/10"
         />
         <kbd className="pointer-events-none absolute right-2.5 top-1/2 hidden -translate-y-1/2 rounded border border-white/[0.08] bg-white/[0.03] px-1.5 py-0.5 font-sans text-[9px] text-slate-500 sm:block">
           ⌘K
@@ -142,36 +141,15 @@ export function GlobalSearch({
       </div>
 
       {open ? (
-        <div className="absolute left-0 top-[calc(100%+8px)] z-50 w-full min-w-[340px] overflow-hidden rounded-xl border border-white/[0.08] bg-ink-850 shadow-popover animate-fade-up">
+        <div className="absolute left-0 top-[calc(100%+8px)] z-50 w-full min-w-[340px] overflow-hidden rounded-lg border border-white/[0.1] bg-ink-850 shadow-popover animate-fade-up">
           {!showResults ? (
-            <div className="p-2">
-              <p className="px-2 py-1.5 text-[9px] font-semibold uppercase tracking-[0.14em] text-slate-600">
-                Quick access
+            <div className="px-4 py-5 text-center">
+              <p className="text-xs text-slate-400">
+                Search trades, exceptions and counterparties
               </p>
-              {[
-                { to: "/", label: "Operations overview", icon: ArrowRight },
-                {
-                  to: "/exceptions",
-                  label: "Exception queue",
-                  icon: ShieldAlert,
-                },
-                {
-                  to: "/documents",
-                  label: "Document intelligence",
-                  icon: FileSearch,
-                },
-              ].map((item) => (
-                <Link
-                  key={item.to}
-                  to={item.to}
-                  onClick={navigate}
-                  className="flex items-center gap-2.5 rounded-md px-2 py-2 text-xs text-slate-300 transition hover:bg-white/[0.05] hover:text-white"
-                >
-                  <item.icon className="h-3.5 w-3.5 text-slate-500" />
-                  {item.label}
-                  <ArrowRight className="ml-auto h-3 w-3 text-slate-600" />
-                </Link>
-              ))}
+              <p className="mt-1 text-[10px] text-slate-600">
+                Enter at least two characters. Use Ctrl+K to focus search.
+              </p>
             </div>
           ) : noResults ? (
             <div className="px-4 py-8 text-center text-xs text-slate-500">
@@ -194,7 +172,7 @@ export function GlobalSearch({
                       onClick={navigate}
                       className="flex items-center gap-2.5 rounded-md px-2 py-2 transition hover:bg-white/[0.05]"
                     >
-                      <GitCompareArrows className="h-3.5 w-3.5 text-accent-400/80" />
+                      <GitCompareArrows className="h-3.5 w-3.5 text-slate-500" />
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-xs font-medium text-slate-200">
                           {row.internalTrade.tradeId}
@@ -248,7 +226,7 @@ export function GlobalSearch({
               ) : null}
             </div>
           )}
-          <div className="flex items-center justify-between border-t border-white/[0.06] bg-ink-950/50 px-3 py-2 text-[10px] text-slate-600">
+          <div className="flex items-center justify-between border-t border-white/[0.07] bg-ink-975/50 px-3 py-2 text-[10px] text-slate-600">
             <span>
               Search across {trades.length} trades and {exceptions.length}{" "}
               exceptions
@@ -274,70 +252,117 @@ export function NotificationList({
 }) {
   const unread = state.notifications.filter((item) => !item.read).length;
   return (
-    <div className="w-[340px] max-w-[calc(100vw-2rem)]">
-      <div className="flex items-center justify-between px-2.5 py-1.5">
+    <div className="w-[360px] max-w-[calc(100vw-2rem)]">
+      <div className="flex items-center justify-between gap-2 px-2.5 py-1.5">
         <div>
           <p className="text-xs font-semibold text-slate-100">Notifications</p>
           <p className="text-[10px] text-slate-500">
-            {unread} unread · operational alerts
+            {unread > 0
+              ? `${unread} unread · ${state.notifications.length} total`
+              : `All caught up · ${state.notifications.length} in history`}
           </p>
         </div>
         {unread > 0 ? (
           <button
-            onClick={onReadAll}
-            className="inline-flex items-center gap-1 rounded px-1.5 py-1 text-[10px] font-medium text-accent-300 transition hover:bg-white/[0.06]"
-          >
-            <CheckCheck className="h-3 w-3" /> Mark all read
-          </button>
-        ) : null}
-      </div>
-      <div className="max-h-[380px] overflow-y-auto py-1">
-        {state.notifications.slice(0, 8).map((item) => (
-          <Link
-            key={item.id}
-            to={item.link ?? "/"}
-            onClick={() => {
-              onRead(item.id);
-              onNavigate?.();
+            type="button"
+            onClick={(event) => {
+              event.stopPropagation();
+              onReadAll();
             }}
+            className="inline-flex items-center gap-1 rounded-md border border-white/[0.1] px-1.5 py-1 text-[10px] font-medium text-slate-200 transition hover:border-white/20 hover:bg-white/[0.06] hover:text-white"
+          >
+            <CheckCheck className="h-3 w-3" /> Mark all as read
+          </button>
+        ) : (
+          <span className="inline-flex items-center gap-1 text-[10px] text-slate-600">
+            <CheckCheck className="h-3 w-3" /> All read
+          </span>
+        )}
+      </div>
+      <div className="scrollbar-thin max-h-[420px] overflow-y-auto py-1">
+        {state.notifications.length === 0 ? (
+          <p className="px-4 py-8 text-center text-[11px] text-slate-500">
+            No notifications. Operational alerts will appear here.
+          </p>
+        ) : null}
+        {state.notifications.map((item) => (
+          <div
+            key={item.id}
             className={cn(
-              "mx-1 flex gap-2.5 rounded-lg px-2.5 py-2.5 transition hover:bg-white/[0.05]",
-              !item.read && "bg-accent-500/[0.035]",
+              "mx-1 flex items-start gap-2 rounded-lg border-l-2 px-2 py-2 transition",
+              item.read
+                ? "border-l-transparent hover:bg-white/[0.03]"
+                : "border-l-slate-200 bg-white/[0.05] hover:bg-white/[0.07]",
             )}
           >
-            <span
-              className={cn(
-                "mt-1 h-1.5 w-1.5 shrink-0 rounded-full",
-                item.type === "critical"
-                  ? "bg-critical-400"
-                  : item.type === "warning"
-                    ? "bg-caution-400"
-                    : item.type === "success"
-                      ? "bg-positive-400"
-                      : "bg-accent-400",
-              )}
-            />
-            <div className="min-w-0 flex-1">
-              <p className="text-[11px] font-medium leading-snug text-slate-200">
-                {item.title}
-              </p>
-              <p className="mt-0.5 line-clamp-2 text-[10px] leading-relaxed text-slate-500">
-                {item.description}
-              </p>
-              <p
-                className="mt-1 text-[9px] text-slate-600"
-                title={formatDateTime(item.createdAt)}
-              >
-                {timeAgo(item.createdAt)}
-              </p>
-            </div>
+            <Link
+              to={item.link ?? "/"}
+              onClick={() => {
+                onRead(item.id);
+                onNavigate?.();
+              }}
+              className="flex min-w-0 flex-1 gap-2.5 py-0.5"
+            >
+              <span
+                className={cn(
+                  "mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full",
+                  item.type === "critical"
+                    ? "bg-critical-400"
+                    : item.type === "warning"
+                      ? "bg-caution-400"
+                      : item.type === "success"
+                        ? "bg-positive-400"
+                        : "bg-slate-400",
+                  item.read && "opacity-50",
+                )}
+              />
+              <div className="min-w-0 flex-1">
+                <p
+                  className={cn(
+                    "text-[11px] leading-snug",
+                    item.read
+                      ? "font-normal text-slate-400"
+                      : "font-semibold text-slate-100",
+                  )}
+                >
+                  {item.title}
+                </p>
+                <p
+                  className={cn(
+                    "mt-0.5 line-clamp-2 text-[10px] leading-relaxed",
+                    item.read ? "text-slate-600" : "text-slate-400",
+                  )}
+                >
+                  {item.description}
+                </p>
+                <p
+                  className="mt-1 text-[9px] text-slate-600"
+                  title={formatDateTime(item.createdAt)}
+                >
+                  {timeAgo(item.createdAt)}
+                  {item.read ? " · Read" : ""}
+                </p>
+              </div>
+            </Link>
             {!item.read ? (
-              <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-accent-400" />
+              <button
+                type="button"
+                onClick={(event) => {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  onRead(item.id);
+                }}
+                className="mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-white/[0.1] text-slate-400 transition hover:border-white/25 hover:bg-white/[0.08] hover:text-white"
+                aria-label={`Mark "${item.title}" as read`}
+                title="Mark as read"
+              >
+                <Check className="h-3 w-3" />
+              </button>
             ) : null}
-          </Link>
+          </div>
         ))}
       </div>
-      <div className="border-t border-white/[0.06] px-3 py-2">
+      <div className="border-t border-white/[0.07] px-3 py-2">
         <Link
           to="/audit"
           onClick={onNavigate}

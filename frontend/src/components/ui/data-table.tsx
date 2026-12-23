@@ -77,7 +77,7 @@ export function DataTable<T>({
             {table.getHeaderGroups().map((headerGroup) => (
               <tr
                 key={headerGroup.id}
-                className="border-b border-white/[0.06] bg-white/[0.012]"
+                className="border-b border-white/[0.06] bg-white/[0.02]"
               >
                 {headerGroup.headers.map((header) => {
                   const sorted = header.column.getIsSorted();
@@ -87,7 +87,7 @@ export function DataTable<T>({
                       key={header.id}
                       scope="col"
                       className={cn(
-                        "whitespace-nowrap px-4 text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-500",
+                        "whitespace-nowrap px-3.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-slate-500",
                         dense ? "py-2" : "py-2.5",
                       )}
                     >
@@ -101,9 +101,9 @@ export function DataTable<T>({
                             header.getContext(),
                           )}
                           {sorted === "asc" ? (
-                            <ArrowUp className="h-3 w-3 text-accent-400" />
+                            <ArrowUp className="h-3 w-3 text-slate-300" />
                           ) : sorted === "desc" ? (
-                            <ArrowDown className="h-3 w-3 text-accent-400" />
+                            <ArrowDown className="h-3 w-3 text-slate-300" />
                           ) : (
                             <ChevronsUpDown className="h-3 w-3 opacity-50" />
                           )}
@@ -149,8 +149,8 @@ export function DataTable<T>({
                   <td
                     key={cell.id}
                     className={cn(
-                      "px-4 text-xs text-slate-300",
-                      dense ? "py-2.5" : "py-3.5",
+                      "px-3.5 text-xs text-slate-300",
+                      dense ? "py-2" : "py-3",
                     )}
                   >
                     {flexRender(cell.column.columnDef.cell, cell.getContext())}

@@ -29,6 +29,7 @@ import {
   assignException as apiAssignException,
   createConfirmation as apiCreateConfirmation,
   createTrade as apiCreateTrade,
+  deleteTrade as apiDeleteTrade,
   generateConfirmation as apiGenerateConfirmation,
   getAnalytics,
   getCurrentUser,
@@ -50,6 +51,7 @@ import {
   setUnauthorizedHandler,
   uploadDocument,
   getToken,
+  type ProcessDocumentOptions,
 } from "@/lib/api";
 import { buildNotifications, toAuditEvent } from "@/lib/selectors";
 import {
@@ -100,13 +102,17 @@ interface AppActions {
   uploadAndProcessDocument: (
     file: File,
     category?: string,
+    options?: ProcessDocumentOptions,
   ) => Promise<{
     document: DocumentRead;
     extractions: ExtractedTradeRecordRead[];
     match_results: MatchResultRead[];
     exception_ids: string[];
   }>;
-  processDocument: (documentId: string) =>
+  processDocument: (
+    documentId: string,
+    options?: ProcessDocumentOptions,
+  ) =>
     Promise<{
       document: DocumentRead;
       extractions: ExtractedTradeRecordRead[];
@@ -114,6 +120,11 @@ interface AppActions {
       exception_ids: string[];
     }>;
   createTrade: (payload: TradeCreate) => Promise<TradeRead>;
+  deleteTrade: (
+    tradeId: string,
+    confirmReference: string,
+    reason?: string,
+  ) => Promise<void>;
   manualMatch: (
     extractedRecordId: string,
     internalTradeId?: string | null,
@@ -493,10 +504,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [applyWorkspace]);
 
   const uploadAndProcessDocument = useCallback(
-    async (file: File, category?: string) => {
+    async (file: File, category?: string, options?: ProcessDocumentOptions) => {
       const document = await uploadDocument(file, category);
       try {
-        const result = await apiProcessDocument(document.id);
+        const result = await apiProcessDocument(document.id, options);
         await refresh();
         return result;
       } catch (error) {
@@ -508,8 +519,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   );
 
   const processDocument = useCallback(
-    async (documentId: string) => {
-      const result = await apiProcessDocument(documentId);
+    async (documentId: string, options?: ProcessDocumentOptions) => {
+      const result = await apiProcessDocument(documentId, options);
       await refresh();
       return result;
     },
@@ -521,6 +532,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const trade = await apiCreateTrade(payload);
       await refresh();
       return trade;
+    },
+    [refresh],
+  );
+
+  const deleteTrade = useCallback(
+    async (tradeId: string, confirmReference: string, reason?: string) => {
+      await apiDeleteTrade(tradeId, confirmReference, reason);
+      await refresh();
     },
     [refresh],
   );
@@ -661,6 +680,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       uploadAndProcessDocument,
       processDocument,
       createTrade,
+      deleteTrade,
       manualMatch,
       assignException,
       approveException,
@@ -681,6 +701,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       uploadAndProcessDocument,
       processDocument,
       createTrade,
+      deleteTrade,
       manualMatch,
       assignException,
       approveException,

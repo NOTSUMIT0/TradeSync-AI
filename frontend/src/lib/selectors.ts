@@ -668,10 +668,10 @@ export function getMatchBreakdown(state: AppState): MatchBreakdownPoint[] {
     (trade) => !associated.has(trade.id),
   ).length;
   return [
-    { name: "Matched", value: matched, color: "#34d399" },
-    { name: "Exceptions", value: exceptions, color: "#fb7185" },
+    { name: "Matched", value: matched, color: "#4ade80" },
+    { name: "Exceptions", value: exceptions, color: "#f87171" },
     { name: "Within tolerance", value: withinTolerance, color: "#fbbf24" },
-    { name: "Awaiting confirmation", value: pending, color: "#64748b" },
+    { name: "Awaiting confirmation", value: pending, color: "#a1a1aa" },
   ].filter((item) => item.value > 0);
 }
 

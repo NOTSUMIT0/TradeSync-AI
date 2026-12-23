@@ -9,7 +9,7 @@ export function NotFoundPage() {
   return (
     <div className="flex min-h-[70vh] items-center justify-center py-10">
       <div className="w-full max-w-lg text-center">
-        <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border border-accent-500/20 bg-accent-500/[0.06] text-accent-300">
+        <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-lg border border-white/[0.1] bg-white/[0.04] text-slate-300">
           <Compass className="h-6 w-6" />
         </span>
         <Badge variant="outline" className="mt-4 font-mono">

@@ -36,7 +36,7 @@ const icons: Record<ToastType, ReactNode> = {
   success: <CheckCircle2 className="h-4 w-4 text-positive-400" />,
   error: <XCircle className="h-4 w-4 text-critical-400" />,
   warning: <AlertTriangle className="h-4 w-4 text-caution-400" />,
-  info: <Info className="h-4 w-4 text-accent-300" />,
+  info: <Info className="h-4 w-4 text-slate-300" />,
 };
 
 export function ToastProvider({ children }: { children: ReactNode }) {
@@ -76,7 +76,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               exit={{ opacity: 0, x: 20, scale: 0.98 }}
               transition={{ duration: 0.2 }}
               className={cn(
-                "pointer-events-auto flex items-start gap-3 rounded-xl border bg-ink-850/95 px-4 py-3 shadow-popover backdrop-blur",
+                "pointer-events-auto flex items-start gap-3 rounded-lg border bg-ink-850 px-4 py-3 shadow-popover",
                 item.type === "success"
                   ? "border-positive-500/25"
                   : item.type === "error"

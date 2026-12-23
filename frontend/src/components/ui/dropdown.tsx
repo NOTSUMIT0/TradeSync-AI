@@ -48,7 +48,7 @@ export function Dropdown({
       {open ? (
         <div
           className={cn(
-            "absolute top-[calc(100%+8px)] z-50 min-w-56 overflow-hidden rounded-xl border border-white/[0.08] bg-ink-850 p-1.5 shadow-popover animate-fade-up",
+            "absolute top-[calc(100%+8px)] z-50 min-w-56 overflow-hidden rounded-lg border border-white/[0.1] bg-ink-850 p-1.5 shadow-popover animate-fade-up",
             align === "right" ? "right-0" : "left-0",
             panelClassName,
           )}

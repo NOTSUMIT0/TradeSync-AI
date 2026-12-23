@@ -214,6 +214,8 @@ def process_document(
     document: Document,
     *,
     actor: User,
+    forced_internal_trade_id: Any | None = None,
+    run_matching: bool = True,
 ) -> tuple[Document, list[ExtractedTradeRecord], list[Any], list[Any]]:
     if document.status == DocumentStatus.PROCESSED.value:
         records, match_results, exceptions = _existing_process_results(db, document)
@@ -341,13 +343,17 @@ def process_document(
             },
         )
 
-    for record in records:
-        match_result, exception = run_matching_for_extracted_record(
-            db, record, actor=actor
-        )
-        match_results.append(match_result)
-        if exception is not None:
-            exceptions.append(exception)
+    if run_matching:
+        for record in records:
+            match_result, exception = run_matching_for_extracted_record(
+                db,
+                record,
+                actor=actor,
+                forced_internal_trade_id=forced_internal_trade_id,
+            )
+            match_results.append(match_result)
+            if exception is not None:
+                exceptions.append(exception)
 
     if confidences:
         average = (sum(confidences, Decimal("0")) / Decimal(len(confidences))).quantize(

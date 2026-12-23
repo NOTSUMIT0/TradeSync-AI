@@ -25,7 +25,6 @@ import {
   Layers3,
   ShieldAlert,
   Sparkles,
-  Upload,
   UserRound,
 } from "lucide-react";
 import { useApp } from "@/store/AppStore";
@@ -56,7 +55,6 @@ import {
   ChartTooltip,
 } from "@/components/dashboard/ChartCard";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
-import { buttonStyles } from "@/components/ui/button";
 import {
   DirectionBadge,
   ExceptionStatusBadge,
@@ -64,22 +62,7 @@ import {
   RiskBadge,
 } from "@/components/common/badges";
 import { cn } from "@/lib/utils";
-
-const CATEGORY_COLORS = [
-  "#fbbf24",
-  "#fb7185",
-  "#22d3ee",
-  "#a78bfa",
-  "#94a3b8",
-  "#f472b6",
-];
-
-const RISK_COLORS: Record<string, string> = {
-  critical: "#f43f5e",
-  high: "#fb7185",
-  medium: "#fbbf24",
-  low: "#34d399",
-};
+import { CATEGORY_COLORS, CHART, RISK_COLORS } from "@/lib/chartTheme";
 
 export function OverviewPage() {
   const { state } = useApp();
@@ -123,24 +106,7 @@ export function OverviewPage() {
               <Clock4 className="h-3 w-3 text-slate-600" />
               {formatDate(new Date().toISOString())} · Cycle 09:30 GMT
             </span>
-            <span className="inline-flex items-center gap-1.5 rounded-md border border-positive-500/15 bg-positive-500/[0.05] px-2 py-1 text-positive-400/90">
-              <span className="h-1 w-1 rounded-full bg-positive-400" />
-              Reconciliation complete
-            </span>
           </div>
-        }
-        actions={
-          <>
-            <Link
-              to="/exceptions"
-              className={buttonStyles("secondary", "md")}
-            >
-              <ShieldAlert className="h-3.5 w-3.5" /> Review exceptions
-            </Link>
-            <Link to="/documents" className={buttonStyles("primary", "md")}>
-              <Upload className="h-3.5 w-3.5" /> Upload document
-            </Link>
-          </>
         }
       />
 
@@ -210,8 +176,8 @@ export function OverviewPage() {
           actions={
             <ChartLegend
               items={[
-                { label: "Processed", color: "#22d3ee" },
-                { label: "Matched", color: "#34d399" },
+                { label: "Processed", color: CHART.neutralStrong },
+                { label: "Matched", color: CHART.success },
               ]}
             />
           }
@@ -223,19 +189,13 @@ export function OverviewPage() {
                 data={volume}
                 margin={{ top: 8, right: 4, left: -22, bottom: 0 }}
               >
-                <defs>
-                  <linearGradient id="volumeFill" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#22d3ee" stopOpacity={0.22} />
-                    <stop offset="100%" stopColor="#22d3ee" stopOpacity={0} />
-                  </linearGradient>
-                </defs>
                 <CartesianGrid
-                  stroke="rgba(148,163,184,0.06)"
+                  stroke={CHART.grid}
                   vertical={false}
                 />
                 <XAxis
                   dataKey="label"
-                  tick={{ fontSize: 9, fill: "#64748b" }}
+                  tick={{ fontSize: 9, fill: CHART.axis }}
                   tickLine={false}
                   axisLine={false}
                   interval="preserveStartEnd"
@@ -243,28 +203,29 @@ export function OverviewPage() {
                 />
                 <YAxis
                   allowDecimals={false}
-                  tick={{ fontSize: 9, fill: "#64748b" }}
+                  tick={{ fontSize: 9, fill: CHART.axis }}
                   tickLine={false}
                   axisLine={false}
                   width={44}
                 />
                 <Tooltip
                   content={<ChartTooltip />}
-                  cursor={{ stroke: "rgba(255,255,255,0.08)" }}
+                  cursor={{ stroke: CHART.cursorStroke }}
                 />
                 <Area
                   type="monotone"
                   dataKey="volume"
                   name="Processed"
-                  stroke="#22d3ee"
+                  stroke={CHART.neutralStrong}
                   strokeWidth={1.8}
-                  fill="url(#volumeFill)"
+                  fill={CHART.neutralStrong}
+                  fillOpacity={0.08}
                 />
                 <Line
                   type="monotone"
                   dataKey="matched"
                   name="Matched"
-                  stroke="#34d399"
+                  stroke={CHART.success}
                   strokeWidth={1.5}
                   dot={false}
                   strokeDasharray="4 3"
@@ -280,7 +241,7 @@ export function OverviewPage() {
           actions={
             <Link
               to="/trades"
-              className="inline-flex items-center gap-1 text-[10px] font-medium text-accent-300 transition hover:text-accent-200"
+              className="inline-flex items-center gap-1 text-[10px] font-medium text-slate-300 transition hover:text-slate-200"
             >
               Workspace <ArrowRight className="h-3 w-3" />
             </Link>
@@ -346,9 +307,9 @@ export function OverviewPage() {
           actions={
             <ChartLegend
               items={[
-                { label: "Matched", color: "#34d399" },
-                { label: "Exceptions", color: "#fb7185" },
-                { label: "Pending", color: "#fbbf24" },
+                { label: "Matched", color: CHART.success },
+                { label: "Exceptions", color: CHART.critical },
+                { label: "Pending", color: CHART.warning },
               ]}
             />
           }
@@ -360,12 +321,12 @@ export function OverviewPage() {
                 margin={{ top: 8, right: 4, left: -24, bottom: 0 }}
               >
                 <CartesianGrid
-                  stroke="rgba(148,163,184,0.06)"
+                  stroke={CHART.grid}
                   vertical={false}
                 />
                 <XAxis
                   dataKey="label"
-                  tick={{ fontSize: 9, fill: "#64748b" }}
+                  tick={{ fontSize: 9, fill: CHART.axis }}
                   tickLine={false}
                   axisLine={false}
                   interval="preserveStartEnd"
@@ -373,20 +334,20 @@ export function OverviewPage() {
                 />
                 <YAxis
                   allowDecimals={false}
-                  tick={{ fontSize: 9, fill: "#64748b" }}
+                  tick={{ fontSize: 9, fill: CHART.axis }}
                   tickLine={false}
                   axisLine={false}
                   width={44}
                 />
                 <Tooltip
                   content={<ChartTooltip />}
-                  cursor={{ fill: "rgba(255,255,255,0.03)" }}
+                  cursor={{ fill: CHART.cursor }}
                 />
                 <Bar
                   dataKey="matched"
                   name="Matched"
                   stackId="a"
-                  fill="#34d399"
+                  fill={CHART.success}
                   fillOpacity={0.8}
                   barSize={11}
                 />
@@ -394,7 +355,7 @@ export function OverviewPage() {
                   dataKey="exceptions"
                   name="Exceptions"
                   stackId="a"
-                  fill="#fb7185"
+                  fill={CHART.critical}
                   fillOpacity={0.85}
                   barSize={11}
                 />
@@ -402,7 +363,7 @@ export function OverviewPage() {
                   dataKey="pending"
                   name="Pending"
                   stackId="a"
-                  fill="#fbbf24"
+                  fill={CHART.warning}
                   fillOpacity={0.6}
                   radius={[3, 3, 0, 0]}
                   barSize={11}
@@ -418,7 +379,7 @@ export function OverviewPage() {
           actions={
             <Link
               to="/exceptions"
-              className="inline-flex items-center gap-1 text-[10px] font-medium text-accent-300 transition hover:text-accent-200"
+              className="inline-flex items-center gap-1 text-[10px] font-medium text-slate-300 transition hover:text-slate-200"
             >
               Queue <ArrowRight className="h-3 w-3" />
             </Link>
@@ -432,7 +393,7 @@ export function OverviewPage() {
                 margin={{ top: 4, right: 18, left: 0, bottom: 0 }}
               >
                 <CartesianGrid
-                  stroke="rgba(148,163,184,0.05)"
+                  stroke={CHART.grid}
                   horizontal={false}
                 />
                 <XAxis type="number" hide allowDecimals={false} />
@@ -440,13 +401,13 @@ export function OverviewPage() {
                   type="category"
                   dataKey="name"
                   width={124}
-                  tick={{ fontSize: 9, fill: "#94a3b8" }}
+                  tick={{ fontSize: 9, fill: CHART.axisStrong }}
                   tickLine={false}
                   axisLine={false}
                 />
                 <Tooltip
                   content={<ChartTooltip />}
-                  cursor={{ fill: "rgba(255,255,255,0.03)" }}
+                  cursor={{ fill: CHART.cursor }}
                 />
                 <Bar dataKey="value" name="Exceptions" barSize={12} radius={[0, 3, 3, 0]}>
                   {distribution.map((item, index) => (
@@ -473,7 +434,7 @@ export function OverviewPage() {
             </div>
             <Link
               to="/exceptions"
-              className="inline-flex items-center gap-1 text-[10px] font-medium text-accent-300 transition hover:text-accent-200"
+              className="inline-flex items-center gap-1 text-[10px] font-medium text-slate-300 transition hover:text-slate-200"
             >
               Full queue <ArrowRight className="h-3 w-3" />
             </Link>
@@ -593,7 +554,7 @@ export function OverviewPage() {
                     {risk.map((item) => (
                       <Cell
                         key={item.name}
-                        fill={RISK_COLORS[item.name] ?? "#64748b"}
+                        fill={RISK_COLORS[item.name] ?? CHART.neutral}
                       />
                     ))}
                   </Pie>
@@ -619,7 +580,7 @@ export function OverviewPage() {
                     <span
                       className="h-1.5 w-1.5 rounded-full"
                       style={{
-                        backgroundColor: RISK_COLORS[item.name] ?? "#64748b",
+                        backgroundColor: RISK_COLORS[item.name] ?? CHART.neutral,
                       }}
                     />
                     {item.name}
@@ -658,7 +619,7 @@ export function OverviewPage() {
                             ? "bg-critical-400"
                             : bucket.name === "1–2 days"
                               ? "bg-caution-400"
-                              : "bg-accent-500/70",
+                              : "bg-slate-400",
                         )}
                         style={{
                           width: `${(bucket.value / max) * 100}%`,
@@ -683,7 +644,7 @@ export function OverviewPage() {
           </div>
           <Link
             to="/audit"
-            className="inline-flex items-center gap-1 text-[10px] font-medium text-accent-300 transition hover:text-accent-200"
+            className="inline-flex items-center gap-1 text-[10px] font-medium text-slate-300 transition hover:text-slate-200"
           >
             Audit trail <ArrowRight className="h-3 w-3" />
           </Link>
@@ -698,9 +659,9 @@ export function OverviewPage() {
                 className={cn(
                   "flex h-7 w-7 shrink-0 items-center justify-center rounded-md border",
                   event.actorType === "human"
-                    ? "border-accent-500/20 bg-accent-500/[0.06] text-accent-300"
+                    ? "border-white/[0.1] bg-white/[0.04] text-slate-300"
                     : event.actorType === "ai"
-                      ? "border-[#a78bfa]/20 bg-[#a78bfa]/[0.06] text-[#a78bfa]"
+                      ? "border-white/[0.1] bg-white/[0.05] text-slate-300"
                       : "border-white/[0.08] bg-white/[0.03] text-slate-400",
                 )}
               >

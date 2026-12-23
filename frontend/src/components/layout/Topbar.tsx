@@ -7,8 +7,6 @@ import {
   Menu,
   Search,
   Settings2,
-  UserRound,
-  Scale,
 } from "lucide-react";
 import type { AppState } from "@/types";
 import { cn, initials } from "@/lib/utils";
@@ -58,8 +56,14 @@ export function Topbar({
   const unread = state.notifications.filter((item) => !item.read).length;
   const [mobileSearch, setMobileSearch] = useState(false);
 
+  const engineState = state.error
+    ? { label: "Matching engine offline", dot: "bg-critical-400", text: "text-critical-300" }
+    : state.loading
+      ? { label: "Syncing matching engine", dot: "bg-caution-400", text: "text-slate-400" }
+      : { label: "Matching engine live", dot: "bg-positive-400", text: "text-slate-400" };
+
   return (
-    <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center gap-3 border-b border-white/[0.06] bg-ink-950/85 px-4 backdrop-blur-xl sm:px-6">
+    <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center gap-3 border-b border-white/[0.07] bg-ink-950 px-4 sm:px-6">
       <Button
         variant="ghost"
         size="icon"
@@ -70,17 +74,11 @@ export function Topbar({
         <Menu className="h-4 w-4" />
       </Button>
 
-      <div className="min-w-0 lg:w-[214px]">
-        <p className="hidden truncate text-[9px] font-medium uppercase tracking-[0.15em] text-slate-600 sm:block">
-          {meta.section} /{" "}
-          <span className="text-slate-500">{meta.title}</span>
-        </p>
-        <h1 className="truncate text-[13px] font-semibold text-slate-100 sm:mt-0.5">
-          {meta.title}
-        </h1>
-      </div>
+      <p className="hidden shrink-0 text-[10px] font-medium uppercase tracking-[0.16em] text-slate-600 lg:block">
+        {meta.section}
+      </p>
 
-      <div className="hidden flex-1 justify-center px-2 md:flex">
+      <div className="hidden flex-1 justify-center px-2 lg:flex">
         <GlobalSearch state={state} className="w-full max-w-md" />
       </div>
 
@@ -88,22 +86,24 @@ export function Topbar({
         <Button
           variant="ghost"
           size="icon"
-          className="h-8 w-8 md:hidden"
+          className="h-8 w-8 lg:hidden"
           onClick={() => setMobileSearch(true)}
           aria-label="Search workspace"
         >
           <Search className="h-4 w-4" />
         </Button>
 
-        <div className="hidden items-center gap-2 rounded-full border border-white/[0.07] bg-white/[0.025] px-2.5 py-1 xl:flex">
-          <span className="relative flex h-1.5 w-1.5">
-            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-positive-400 opacity-50" />
-            <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-positive-400" />
+        {/* Single global matching-engine status indicator. */}
+        <div
+          className="hidden items-center gap-2 rounded-md border border-white/[0.08] bg-white/[0.025] px-2.5 py-1 md:flex"
+          role="status"
+          aria-live="polite"
+        >
+          <span className={cn("h-1.5 w-1.5 rounded-full", engineState.dot)} />
+          <span className={cn("text-[10px] font-medium", engineState.text)}>
+            {engineState.label}
           </span>
-          <span className="text-[10px] font-medium text-slate-400">
-            Matching engine live
-          </span>
-          <span className="border-l border-white/[0.08] pl-2 font-mono text-[9px] text-slate-600">
+          <span className="border-l border-white/[0.1] pl-2 font-mono text-[9px] text-slate-600">
             {state.documents.length} docs
           </span>
         </div>
@@ -123,7 +123,7 @@ export function Topbar({
               ) : null}
             </button>
           )}
-          panelClassName="w-[340px]"
+          panelClassName="w-[360px]"
         >
           <NotificationList
             state={state}
@@ -136,18 +136,18 @@ export function Topbar({
           trigger={({ toggle }) => (
             <button
               onClick={toggle}
-              className="flex items-center gap-2 rounded-lg border border-transparent p-1 pr-1.5 transition hover:border-white/[0.08] hover:bg-white/[0.04]"
+              className="flex items-center gap-2 rounded-lg border border-transparent p-1 pr-1.5 transition hover:border-white/[0.1] hover:bg-white/[0.04]"
               aria-label="User menu"
             >
-              <span className="flex h-7 w-7 items-center justify-center rounded-md bg-gradient-to-br from-accent-500/30 to-slate-700 text-[10px] font-semibold text-accent-100 ring-1 ring-white/10">
+              <span className="flex h-7 w-7 items-center justify-center rounded-md border border-white/10 bg-white/[0.08] text-[10px] font-semibold text-slate-200">
                 {initials(state.settings.profile.name)}
               </span>
               <span className="hidden text-left sm:block">
                 <span className="block text-[11px] font-medium leading-tight text-slate-200">
                   {state.settings.profile.name}
                 </span>
-                <span className="block text-[9px] leading-tight text-slate-500">
-                  {state.settings.profile.role}
+                <span className="block text-[9px] capitalize leading-tight text-slate-500">
+                  {state.settings.profile.role.replace("_", " ")}
                 </span>
               </span>
               <ChevronDown className="hidden h-3 w-3 text-slate-500 sm:block" />
@@ -155,7 +155,7 @@ export function Topbar({
           )}
           panelClassName="w-60"
         >
-          <div className="border-b border-white/[0.06] px-2.5 pb-2.5 pt-1.5">
+          <div className="border-b border-white/[0.07] px-2.5 pb-2.5 pt-1.5">
             <p className="truncate text-xs font-medium text-slate-100">
               {state.settings.profile.name}
             </p>
@@ -164,10 +164,7 @@ export function Topbar({
             </p>
             <div className="mt-2 flex items-center gap-1.5">
               <Badge variant="accent" className="text-[9px] uppercase">
-                {state.settings.profile.role}
-              </Badge>
-              <Badge variant="neutral" className="text-[9px] uppercase">
-                API session
+                {state.settings.profile.role.replace("_", " ")}
               </Badge>
             </div>
           </div>
@@ -176,20 +173,7 @@ export function Topbar({
               to="/settings"
               className="flex items-center gap-2.5 rounded-md px-2.5 py-2 text-xs text-slate-300 transition hover:bg-white/[0.05] hover:text-white"
             >
-              <UserRound className="h-3.5 w-3.5 text-slate-500" /> Profile &
-              settings
-            </Link>
-            <Link
-              to="/settings"
-              className="flex items-center gap-2.5 rounded-md px-2.5 py-2 text-xs text-slate-300 transition hover:bg-white/[0.05] hover:text-white"
-            >
-              <Settings2 className="h-3.5 w-3.5 text-slate-500" /> Configuration
-            </Link>
-            <Link
-              to="/audit"
-              className="flex items-center gap-2.5 rounded-md px-2.5 py-2 text-xs text-slate-300 transition hover:bg-white/[0.05] hover:text-white"
-            >
-              <Scale className="h-3.5 w-3.5 text-slate-500" /> Audit history
+              <Settings2 className="h-3.5 w-3.5 text-slate-500" /> Settings
             </Link>
             <button
               type="button"
@@ -198,12 +182,6 @@ export function Topbar({
             >
               <LogOut className="h-3.5 w-3.5 text-slate-500" /> Sign out
             </button>
-          </div>
-          <div className="border-t border-white/[0.06] px-2.5 py-2">
-            <p className="text-[9px] leading-relaxed text-slate-600">
-              Connected to the TradeSync API. Actions are recorded in the
-              server audit trail.
-            </p>
           </div>
         </Dropdown>
       </div>
@@ -220,25 +198,6 @@ export function Topbar({
           autoFocus
           onNavigate={() => setMobileSearch(false)}
         />
-        <div className="mt-4 grid grid-cols-2 gap-2">
-          {[
-            { to: "/trades", label: "Trade Matching" },
-            { to: "/exceptions", label: "Exceptions" },
-            { to: "/documents", label: "Documents" },
-            { to: "/audit", label: "Audit Logs" },
-          ].map((item) => (
-            <Link
-              key={item.to}
-              to={item.to}
-              onClick={() => setMobileSearch(false)}
-              className={cn(
-                "rounded-lg border border-white/[0.07] bg-white/[0.025] px-3 py-2.5 text-xs text-slate-300 transition hover:bg-white/[0.05] hover:text-white",
-              )}
-            >
-              {item.label}
-            </Link>
-          ))}
-        </div>
       </Dialog>
     </header>
   );

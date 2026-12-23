@@ -345,3 +345,167 @@ def test_confirmation_workflow(auth_user, client: TestClient) -> None:
     assert detail.status_code == 200
     assert detail.json()["trade"]["id"] == trade["id"]
     assert len(detail.json()["history"]) == 3
+
+
+def test_joint_document_processing_skips_internal_matching_until_reconcile(
+    auth_user, client: TestClient
+) -> None:
+    analyst = auth_user(UserRole.ANALYST)
+    headers = analyst["headers"]
+
+    internal_upload = client.post(
+        "/api/v1/documents/upload",
+        files={
+            "file": (
+                "internal.txt",
+                confirmation_text().encode(),
+                "text/plain",
+            )
+        },
+        data={"category": "Internal trade record"},
+        headers=headers,
+    )
+    assert internal_upload.status_code == 201, internal_upload.text
+    internal_response = client.post(
+        f"/api/v1/documents/{internal_upload.json()['id']}/process",
+        json={"skip_matching": True},
+        headers=headers,
+    )
+    assert internal_response.status_code == 200, internal_response.text
+    internal_body = internal_response.json()
+    assert internal_body["extractions"]
+    assert internal_body["match_results"] == []
+    assert internal_body["exception_ids"] == []
+
+    trade = client.post(
+        "/api/v1/trades", json=trade_payload(), headers=headers
+    ).json()
+
+    external_upload = client.post(
+        "/api/v1/documents/upload",
+        files={
+            "file": (
+                "broker.txt",
+                confirmation_text(Price="USD 175.00").encode(),
+                "text/plain",
+            )
+        },
+        headers=headers,
+    )
+    assert external_upload.status_code == 201, external_upload.text
+    reconciled = client.post(
+        f"/api/v1/documents/{external_upload.json()['id']}/process",
+        json={"internal_trade_id": trade["id"]},
+        headers=headers,
+    )
+    assert reconciled.status_code == 200, reconciled.text
+    reconciled_body = reconciled.json()
+    assert len(reconciled_body["match_results"]) == 1
+    match = reconciled_body["match_results"][0]
+    assert match["internal_trade_id"] == trade["id"]
+    assert match["status"] == "exception"
+    assert len(reconciled_body["exception_ids"]) == 1
+
+
+def test_delete_trade_requires_confirmation_and_authorization_and_audits(
+    auth_user, client: TestClient
+) -> None:
+    analyst = auth_user(UserRole.ANALYST)
+    manager = auth_user(UserRole.OPS_MANAGER)
+    viewer = auth_user(UserRole.VIEWER)
+    headers = analyst["headers"]
+
+    pending = client.post(
+        "/api/v1/trades", json=trade_payload(), headers=headers
+    ).json()
+
+    viewer_delete = client.delete(
+        f"/api/v1/trades/{pending['id']}",
+        params={"confirm_reference": pending["trade_reference"]},
+        headers=viewer["headers"],
+    )
+    assert viewer_delete.status_code == 403
+
+    wrong_reference = client.delete(
+        f"/api/v1/trades/{pending['id']}",
+        params={"confirm_reference": "WRONG-REF"},
+        headers=headers,
+    )
+    assert wrong_reference.status_code in {400, 422}
+
+    deleted = client.delete(
+        f"/api/v1/trades/{pending['id']}",
+        params={
+            "confirm_reference": pending["trade_reference"],
+            "reason": "Duplicate ingestion",
+        },
+        headers=headers,
+    )
+    assert deleted.status_code == 204, deleted.text
+    assert (
+        client.get(f"/api/v1/trades/{pending['id']}", headers=headers).status_code
+        == 404
+    )
+
+    audit = client.get(
+        "/api/v1/audit-logs",
+        params={"event_type": "Trade deleted", "page_size": 20},
+        headers=headers,
+    ).json()
+    event = audit["items"][0]
+    assert event["actor_id"] == analyst["id"]
+    assert event["trade_reference"] == pending["trade_reference"]
+    assert event["entity_type"] == "trade"
+    assert event["entity_id"] == pending["id"]
+    assert event["new_status"] == "deleted"
+    assert event["metadata_json"]["deleted_trade_id"] == pending["id"]
+    assert event["metadata_json"]["reason"] == "Duplicate ingestion"
+
+    # Processed trades require manager/admin authorization and cascade cleanup.
+    trade, exception = _create_mismatch_exception(client, headers)
+    analyst_processed = client.delete(
+        f"/api/v1/trades/{trade['id']}",
+        params={"confirm_reference": trade["trade_reference"]},
+        headers=headers,
+    )
+    assert analyst_processed.status_code == 403
+    manager_processed = client.delete(
+        f"/api/v1/trades/{trade['id']}",
+        params={"confirm_reference": trade["trade_reference"]},
+        headers=manager["headers"],
+    )
+    assert manager_processed.status_code == 204, manager_processed.text
+    assert (
+        client.get(f"/api/v1/trades/{trade['id']}", headers=headers).status_code
+        == 404
+    )
+    assert (
+        client.get(
+            f"/api/v1/exceptions/{exception['id']}", headers=manager["headers"]
+        ).status_code
+        == 404
+    )
+    listed = client.get("/api/v1/exceptions", headers=manager["headers"]).json()
+    assert listed["total"] == 0
+
+
+def test_delete_processed_trade_removes_confirmation(
+    auth_user, client: TestClient
+) -> None:
+    analyst = auth_user(UserRole.ANALYST)
+    manager = auth_user(UserRole.OPS_MANAGER)
+    headers = analyst["headers"]
+    trade = client.post(
+        "/api/v1/trades", json=trade_payload(), headers=headers
+    ).json()
+    matched = _process_text(client, headers, confirmation_text(), "exact.txt")
+    assert matched["match_results"][0]["status"] == "matched"
+    assert client.get("/api/v1/confirmations", headers=headers).json()["total"] == 1
+
+    deleted = client.delete(
+        f"/api/v1/trades/{trade['id']}",
+        params={"confirm_reference": trade["trade_reference"]},
+        headers=manager["headers"],
+    )
+    assert deleted.status_code == 204, deleted.text
+    assert client.get("/api/v1/confirmations", headers=headers).json()["total"] == 0

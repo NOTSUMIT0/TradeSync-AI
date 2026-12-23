@@ -251,6 +251,20 @@ export function matchTrade(payload: {
   });
 }
 
+export function deleteTrade(
+  tradeId: string,
+  confirmReference: string,
+  reason?: string,
+): Promise<void> {
+  return request<void>(
+    `/trades/${tradeId}${queryString({
+      confirm_reference: confirmReference,
+      reason,
+    })}`,
+    { method: "DELETE" },
+  );
+}
+
 // Documents ------------------------------------------------------------------
 
 export function uploadDocument(
@@ -266,12 +280,24 @@ export function uploadDocument(
   });
 }
 
+export interface ProcessDocumentOptions {
+  internal_trade_id?: string | null;
+  skip_matching?: boolean;
+}
+
 export function processDocument(
   documentId: string,
+  options: ProcessDocumentOptions = {},
 ): Promise<ProcessDocumentResponse> {
+  const body: Record<string, unknown> = {};
+  if (options.internal_trade_id) body.internal_trade_id = options.internal_trade_id;
+  if (options.skip_matching) body.skip_matching = true;
   return request<ProcessDocumentResponse>(
     `/documents/${documentId}/process`,
-    { method: "POST" },
+    {
+      method: "POST",
+      body: Object.keys(body).length > 0 ? body : undefined,
+    },
   );
 }
 

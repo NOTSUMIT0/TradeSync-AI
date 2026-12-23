@@ -1,9 +1,7 @@
 import { useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import {
-  AlertOctagon,
   ArrowLeft,
-  ArrowRight,
   CheckCircle2,
   ChevronRight,
   ClipboardCopy,
@@ -11,7 +9,7 @@ import {
   GitCompareArrows,
   ScanText,
   ShieldAlert,
-  Sparkles,
+  Trash2,
 } from "lucide-react";
 import { useApp } from "@/store/AppStore";
 import {
@@ -47,6 +45,7 @@ import {
   MatchStatusBadge,
   RiskBadge,
 } from "@/components/common/badges";
+import { DeleteTradeDialog } from "@/components/common/DeleteTradeDialog";
 import { useToast } from "@/components/ui/toast";
 
 export function TradeDetailPage() {
@@ -57,6 +56,7 @@ export function TradeDetailPage() {
   const [tab, setTab] = useState<"comparison" | "extraction" | "audit">(
     "comparison",
   );
+  const [deleteOpen, setDeleteOpen] = useState(false);
 
   const row = useMemo(
     () => (tradeId ? getTradeRow(state, tradeId) : undefined),
@@ -107,6 +107,14 @@ export function TradeDetailPage() {
       event.description.includes(trade.tradeId),
   );
   const fields = match?.fields ?? [];
+  const role = state.currentUser?.role;
+  const isReviewer =
+    role === "admin" || role === "ops_manager" || role === "analyst";
+  const isProcessed =
+    trade.status !== "pending" || Boolean(confirmation) || Boolean(match);
+  const canDelete = isProcessed
+    ? role === "admin" || role === "ops_manager"
+    : isReviewer;
 
   const copyTradeId = async () => {
     try {
@@ -155,9 +163,21 @@ export function TradeDetailPage() {
         }
         actions={
           <>
-            <Button variant="secondary" size="md" onClick={() => navigate(-1)}>
-              <ArrowLeft className="h-3.5 w-3.5" /> Back
-            </Button>
+            {isReviewer ? (
+              <Button
+                variant="danger"
+                size="md"
+                disabled={!canDelete}
+                title={
+                  canDelete
+                    ? "Delete this trade record"
+                    : "Processed trades can only be deleted by an operations manager or administrator"
+                }
+                onClick={() => setDeleteOpen(true)}
+              >
+                <Trash2 className="h-3.5 w-3.5" /> Delete
+              </Button>
+            ) : null}
             {exception ? (
               <Link
                 to={`/exceptions/${exception.id}`}
@@ -177,6 +197,20 @@ export function TradeDetailPage() {
             )}
           </>
         }
+      />
+
+      <DeleteTradeDialog
+        open={deleteOpen}
+        trade={{
+          id: trade.id,
+          tradeId: trade.tradeId,
+          instrumentName: `${trade.instrument.name} (${trade.instrument.ticker})`,
+          counterparty: trade.counterparty,
+          status: row.status,
+          isProcessed,
+        }}
+        onClose={() => setDeleteOpen(false)}
+        onDeleted={() => navigate("/trades", { replace: true })}
       />
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
@@ -221,7 +255,9 @@ export function TradeDetailPage() {
         <Card className="xl:col-span-4">
           <CardHeader className="py-3">
             <CardTitle>Match confidence</CardTitle>
-            <Sparkles className="h-3.5 w-3.5 text-[#a78bfa]" />
+            <span className="text-[9px] uppercase tracking-wider text-slate-600">
+              Deterministic engine
+            </span>
           </CardHeader>
           <CardContent className="flex flex-col items-center justify-center py-5">
             <ConfidenceGauge
@@ -271,15 +307,6 @@ export function TradeDetailPage() {
                 </div>
               ))}
             </div>
-            {exception ? (
-              <Link
-                to={`/exceptions/${exception.id}`}
-                className="mt-3 inline-flex items-center gap-1 text-[10px] font-medium text-critical-400 transition hover:text-critical-300"
-              >
-                <AlertOctagon className="h-3 w-3" /> Open exception analysis
-                <ArrowRight className="h-3 w-3" />
-              </Link>
-            ) : null}
           </CardContent>
         </Card>
 
@@ -385,7 +412,7 @@ export function TradeDetailPage() {
             <div className="scrollbar-thin overflow-x-auto">
               <table className="w-full min-w-[760px] text-left">
                 <thead>
-                  <tr className="border-b border-white/[0.05] bg-white/[0.012] text-[9px] uppercase tracking-[0.12em] text-slate-600">
+                  <tr className="border-b border-white/[0.05] bg-white/[0.02] text-[9px] uppercase tracking-[0.12em] text-slate-600">
                     <th className="px-5 py-2.5 font-semibold">Field</th>
                     <th className="px-4 py-2.5 font-semibold">Internal record</th>
                     <th className="px-4 py-2.5 font-semibold">Broker confirmation</th>
@@ -562,12 +589,9 @@ export function TradeDetailPage() {
         <Card className="overflow-hidden">
           <CardHeader>
             <CardTitle>Events associated with this trade</CardTitle>
-            <Link
-              to="/audit"
-              className="inline-flex items-center gap-1 text-[10px] text-accent-300 transition hover:text-accent-200"
-            >
-              Full audit trail <ArrowRight className="h-3 w-3" />
-            </Link>
+            <span className="text-[10px] text-slate-500">
+              {tradeAudit.length} event{tradeAudit.length === 1 ? "" : "s"}
+            </span>
           </CardHeader>
           {tradeAudit.length === 0 ? (
             <EmptyState
@@ -621,12 +645,12 @@ function ConfidenceGauge({
   const offset = circumference - (Math.min(100, Math.max(0, value)) / 100) * circumference;
   const color =
     status === "pending"
-      ? "#475569"
+      ? "#55555e"
       : value >= 95
-        ? "#34d399"
+        ? "#4ade80"
         : value >= 80
           ? "#fbbf24"
-          : "#fb7185";
+          : "#f87171";
   return (
     <div className="relative flex h-32 w-32 items-center justify-center">
       <svg viewBox="0 0 120 120" className="h-32 w-32 -rotate-90">

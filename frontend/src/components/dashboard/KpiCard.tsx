@@ -17,7 +17,7 @@ const toneStyles = {
   positive: "text-positive-400 bg-positive-500/[0.08] border-positive-500/20",
   warning: "text-caution-400 bg-caution-500/[0.08] border-caution-500/20",
   danger: "text-critical-400 bg-critical-500/[0.08] border-critical-500/20",
-  accent: "text-accent-300 bg-accent-500/[0.08] border-accent-500/20",
+  accent: "text-slate-200 bg-white/[0.05] border-white/[0.1]",
 };
 
 export function KpiCard({
@@ -34,12 +34,11 @@ export function KpiCard({
     <Tag
       onClick={onClick}
       className={cn(
-        "group relative w-full overflow-hidden rounded-xl border border-white/[0.06] bg-ink-900/70 p-4 text-left shadow-card sm:p-5",
+        "group relative w-full overflow-hidden rounded-lg border border-white/[0.07] bg-ink-900 p-4 text-left shadow-card sm:p-4",
         onClick &&
-          "transition duration-200 hover:border-white/[0.12] hover:bg-ink-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500/40",
+          "transition duration-150 hover:border-white/[0.14] hover:bg-ink-850 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/25",
       )}
     >
-      <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/[0.08] to-transparent" />
       <div className="flex items-start justify-between gap-3">
         <p className="text-[11px] font-medium text-slate-500">{label}</p>
         <span
