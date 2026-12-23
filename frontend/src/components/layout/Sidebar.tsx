@@ -11,6 +11,7 @@ import {
   Scale,
   Settings2,
   ShieldAlert,
+  ShieldCheck,
   Sparkles,
   X,
   type LucideIcon,
@@ -26,6 +27,7 @@ interface NavItem {
   label: string;
   icon: LucideIcon;
   end?: boolean;
+  adminOnly?: boolean;
   badge?: (state: AppState) => number | null;
 }
 
@@ -72,7 +74,15 @@ const NAV_GROUPS: NavGroup[] = [
   },
   {
     label: "System",
-    items: [{ to: "/settings", label: "Settings", icon: Settings2 }],
+    items: [
+      {
+        to: "/admin",
+        label: "Admin",
+        icon: ShieldCheck,
+        adminOnly: true,
+      },
+      { to: "/settings", label: "Settings", icon: Settings2 },
+    ],
   },
 ];
 
@@ -184,7 +194,12 @@ export function Sidebar({
                 <div className="mx-auto mb-2 h-px w-6 bg-white/[0.06]" />
               )}
               <div className="space-y-0.5">
-                {group.items.map((item) => {
+                {group.items
+                  .filter(
+                    (item) =>
+                      !item.adminOnly || state.currentUser?.role === "admin",
+                  )
+                  .map((item) => {
                   const active =
                     item.end
                       ? location.pathname === item.to

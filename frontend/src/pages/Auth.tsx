@@ -29,6 +29,7 @@ export function AuthPage() {
   const [role, setRole] = useState<"analyst" | "viewer">("analyst");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -47,18 +48,25 @@ export function AuthPage() {
       return;
     }
     setSubmitting(true);
+    setNotice(null);
     try {
       if (mode === "register") {
-        await actions.register({
+        const created = await actions.register({
           email: email.trim(),
           password,
           full_name: fullName.trim(),
           role,
         });
+        setNotice(
+          `Registration received for ${created.email}. An administrator must approve your account before you can sign in.`,
+        );
+        setMode("login");
+        setPassword("");
+        setError(null);
       } else {
         await actions.login(email.trim(), password);
+        navigate("/", { replace: true });
       }
-      navigate("/", { replace: true });
     } catch (err) {
       setError(
         err instanceof ApiError
@@ -183,6 +191,7 @@ export function AuthPage() {
                 onClick={() => {
                   setMode(item);
                   setError(null);
+                  setNotice(null);
                 }}
                 className={cn(
                   "h-8 rounded-md text-xs font-medium transition",
@@ -231,7 +240,8 @@ export function AuthPage() {
                   </Select>
                   <p className="mt-1.5 text-[10px] leading-relaxed text-slate-500">
                     Self-registration is limited to analyst and viewer accounts.
-                    Admin and ops-manager accounts are provisioned by the
+                    New accounts remain pending until an administrator approves
+                    them; admin and ops-manager accounts are provisioned by the
                     backend administrator.
                   </p>
                 </div>
@@ -276,6 +286,15 @@ export function AuthPage() {
               </div>
             </div>
 
+            {notice ? (
+              <div
+                role="status"
+                className="rounded-lg border border-positive-500/25 bg-positive-500/[0.06] px-3 py-2.5 text-[11px] leading-relaxed text-positive-300"
+              >
+                {notice}
+              </div>
+            ) : null}
+
             {error || state.error ? (
               <div
                 role="alert"
@@ -299,7 +318,7 @@ export function AuthPage() {
                 </>
               ) : (
                 <>
-                  {mode === "login" ? "Sign in" : "Register & sign in"}
+                  {mode === "login" ? "Sign in" : "Request registration"}
                   <ArrowRight className="h-3.5 w-3.5" />
                 </>
               )}

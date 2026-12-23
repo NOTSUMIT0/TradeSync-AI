@@ -31,6 +31,7 @@ def _bootstrap_admin(settings: Settings) -> None:
             full_name=settings.bootstrap_admin_name,
             role="admin",
             is_active=True,
+            approval_status="approved",
         )
         session.add(user)
         session.flush()

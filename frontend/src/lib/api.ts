@@ -17,6 +17,7 @@ import type {
   TokenResponse,
   TradeCreate,
   TradeRead,
+  UserApprovalStatus,
   UserRead,
   UserRole,
 } from "@/types";
@@ -200,6 +201,30 @@ export function getCurrentUser(): Promise<UserRead> {
 
 export function listUsers(role?: UserRole): Promise<UserRead[]> {
   return request<UserRead[]>(`/auth/users${queryString({ role })}`);
+}
+
+export function listAdminUsers(params: {
+  role?: UserRole;
+  approval_status?: UserApprovalStatus;
+  q?: string;
+} = {}): Promise<UserRead[]> {
+  return request<UserRead[]>(`/auth/admin/users${queryString({ ...params })}`);
+}
+
+export function approveUser(userId: string): Promise<UserRead> {
+  return request<UserRead>(`/auth/admin/users/${userId}/approve`, {
+    method: "POST",
+  });
+}
+
+export function rejectUser(
+  userId: string,
+  reason?: string,
+): Promise<UserRead> {
+  return request<UserRead>(`/auth/admin/users/${userId}/reject`, {
+    method: "POST",
+    body: { reason: reason || null },
+  });
 }
 
 export function getPublicSettings(): Promise<PublicSettingsRead> {

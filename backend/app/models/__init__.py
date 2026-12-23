@@ -16,6 +16,7 @@ from app.models.enums import (
     Priority,
     RiskLevel,
     TransactionType,
+    UserApprovalStatus,
     UserRole,
 )
 
@@ -37,5 +38,6 @@ __all__ = [
     "Priority",
     "RiskLevel",
     "TransactionType",
+    "UserApprovalStatus",
     "UserRole",
 ]

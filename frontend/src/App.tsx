@@ -14,6 +14,7 @@ import { ConfirmationsPage } from "@/pages/Confirmations";
 import { AnalyticsPage } from "@/pages/Analytics";
 import { AuditLogsPage } from "@/pages/AuditLogs";
 import { SettingsPage } from "@/pages/Settings";
+import { AdminPage } from "@/pages/Admin";
 import { AuthPage } from "@/pages/Auth";
 import { NotFoundPage } from "@/pages/NotFound";
 
@@ -66,6 +67,7 @@ function AppGate() {
           <Route path="confirmations" element={<ConfirmationsPage />} />
           <Route path="analytics" element={<AnalyticsPage />} />
           <Route path="audit" element={<AuditLogsPage />} />
+          <Route path="admin" element={<AdminPage />} />
           <Route path="settings" element={<SettingsPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>

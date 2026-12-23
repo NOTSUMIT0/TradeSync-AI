@@ -93,7 +93,7 @@ interface AppActions {
     password: string;
     full_name: string;
     role: "analyst" | "viewer";
-  }) => Promise<void>;
+  }) => Promise<UserRead>;
   logout: () => void;
   refresh: () => Promise<void>;
   clearError: () => void;
@@ -416,8 +416,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       role: "analyst" | "viewer";
     }) => {
       try {
-        await registerUser(payload);
-        await login(payload.email, payload.password);
+        return await registerUser(payload);
       } catch (error) {
         setBaseState((previous) => ({
           ...previous,
@@ -428,7 +427,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         throw error;
       }
     },
-    [login],
+    [],
   );
 
   const logout = useCallback(() => {

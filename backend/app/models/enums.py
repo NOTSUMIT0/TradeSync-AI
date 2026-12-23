@@ -88,6 +88,12 @@ class ApprovalStatus(StrEnum):
     APPROVED = "approved"
 
 
+class UserApprovalStatus(StrEnum):
+    PENDING = "pending"
+    APPROVED = "approved"
+    REJECTED = "rejected"
+
+
 class RiskLevel(StrEnum):
     LOW = "low"
     MEDIUM = "medium"
