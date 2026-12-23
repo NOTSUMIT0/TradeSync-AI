@@ -12,6 +12,7 @@ from app.models.enums import (
     RiskLevel,
 )
 from app.schemas.documents import ExtractedTradeRecordRead
+from app.schemas.explanations import ExplanationRead
 from app.schemas.trades import MatchResultRead, TradeRead
 
 
@@ -42,6 +43,8 @@ class ExceptionRead(BaseModel):
     resolved_by_id: UUID | None = None
     resolved_by_name: str | None = None
     resolved_at: datetime | None = None
+    explanation: ExplanationRead | None = None
+    explanation_generated_at: datetime | None = None
     created_at: datetime
     updated_at: datetime
 

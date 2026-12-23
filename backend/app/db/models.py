@@ -324,6 +324,11 @@ class ExceptionRecord(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     )
     resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
+    explanation: Mapped[dict[str, Any] | None] = mapped_column(JSON)
+    explanation_generated_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True)
+    )
+
     @property
     def assigned_to_name(self) -> str | None:
         return self.assigned_to.full_name if self.assigned_to else None

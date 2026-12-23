@@ -16,13 +16,16 @@ from app.schemas.exceptions import (
     ExceptionRead,
     ResolveExceptionRequest,
 )
+from app.schemas.explanations import ExplanationRead
 from app.schemas.trades import MatchResultRead, TradeRead
+from app.services.audit import record_audit
 from app.services.exception_service import (
     approve_exception,
     assign_exception,
     get_exception_or_404,
     resolve_exception,
 )
+from app.services.llm_explanation_service import generate_exception_explanation
 
 router = APIRouter(prefix="/exceptions")
 
@@ -129,6 +132,52 @@ def get_exception(
             exception.extracted_record
         ),
     )
+
+
+@router.post("/{exception_id}/explanation", response_model=ExplanationRead)
+def generate_explanation_endpoint(
+    exception_id: UUID,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_reviewer),
+) -> ExplanationRead:
+    exception = db.scalar(
+        select(ExceptionRecord)
+        .options(
+            joinedload(ExceptionRecord.match_result),
+            joinedload(ExceptionRecord.extracted_record),
+            joinedload(ExceptionRecord.internal_trade).joinedload(Trade.counterparty),
+        )
+        .where(ExceptionRecord.id == exception_id)
+    )
+    if exception is None:
+        raise_get_not_found(exception_id)
+    explanation = generate_exception_explanation(exception)
+    exception.explanation = explanation.model_dump(mode="json")
+    exception.explanation_generated_at = explanation.generated_at
+    record_audit(
+        db,
+        event_type="Explanation generated",
+        entity_type="exception",
+        entity_id=exception.id,
+        description=(
+            f"Explanation generated for exception {exception.id} using "
+            f"{explanation.source}."
+        ),
+        actor=current_user,
+        trade_id=exception.internal_trade_id,
+        trade_reference=(
+            exception.internal_trade.trade_reference
+            if exception.internal_trade
+            else None
+        ),
+        metadata={
+            "source": explanation.source,
+            "model": explanation.model,
+            "error": explanation.error,
+        },
+    )
+    db.commit()
+    return explanation
 
 
 def raise_get_not_found(exception_id: UUID) -> None:

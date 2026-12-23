@@ -251,6 +251,23 @@ export interface ProcessDocumentResponse {
   exception_ids: string[];
 }
 
+export interface DiscrepancyExplanation {
+  field: string;
+  explanation: string;
+}
+
+export interface ExplanationRead {
+  source: "gemini" | "deterministic_fallback";
+  model: string | null;
+  generated_at: string;
+  headline: string;
+  summary: string;
+  discrepancy_explanations: DiscrepancyExplanation[];
+  recommended_next_steps: string[];
+  confidence_note: string;
+  error: string | null;
+}
+
 export interface ExceptionRead {
   id: string;
   match_result_id: string;
@@ -276,6 +293,8 @@ export interface ExceptionRead {
   resolved_by_id: string | null;
   resolved_by_name: string | null;
   resolved_at: string | null;
+  explanation: ExplanationRead | null;
+  explanation_generated_at: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -558,6 +577,8 @@ export interface ExceptionView extends ExceptionRecord {
   approvalNote: string | null;
   resolutionAction: string | null;
   resolvedByName: string | null;
+  explanation: ExplanationRead | null;
+  explanationGeneratedAt: string | null;
 }
 
 export interface ConfirmationView {

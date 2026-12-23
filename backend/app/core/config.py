@@ -61,6 +61,12 @@ class Settings(BaseSettings):
     risk_critical_threshold: int = 85
     require_dual_approval: bool = True
 
+    # Google Gemini LLM explanations. Leave GEMINI_API_KEY empty to use the
+    # deterministic explainability fallback without calling any external API.
+    gemini_api_key: str | None = None
+    gemini_model: str = "gemini-2.0-flash"
+    gemini_timeout_seconds: float = 20.0
+
     # Static indicative FX rates to USD used for exposure reporting.
     fx_rates: dict[str, Decimal] = {
         "USD": Decimal("1"),

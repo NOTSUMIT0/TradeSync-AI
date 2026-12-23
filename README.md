@@ -17,9 +17,11 @@ and SWIFT), a deterministic trade matching engine with configurable
 tolerances, exception workflows, confirmation records, analytics and audit
 logging.
 
-The React frontend remains a standalone browser demo backed by seeded data
-and `localStorage`; it is not yet connected to the backend API. LLM-generated
-explanations (Phase 6) and Docker deployment (Phase 7) are planned.
+The React frontend calls the backend API for authentication, documents,
+trades, exceptions, confirmations, analytics and audit data. It includes
+admin approval queues, internal/external document classification, a git-diff
+style discrepancy viewer, and Gemini-backed explanations with a deterministic
+fallback. Docker deployment (Phase 7) remains planned.
 
 ## Problem Statement
 
@@ -61,8 +63,15 @@ TradeSync AI provides:
 
 - JWT authentication (`/api/v1/auth`) with bcrypt password hashing.
 - Roles: `admin`, `ops_manager`, `analyst`, `viewer`. Self-registration is
-  restricted to `analyst` and `viewer`; approvals require `admin` or
-  `ops_manager`.
+  restricted to `analyst` and `viewer` and starts as `pending`; only an
+  administrator can approve or reject registrations before login is allowed.
+- Document source classification (`internal` trade documents vs `external`
+  broker confirmations); internal documents are extracted but do not
+  auto-match against internal trades.
+- Admin-approved deletion requests for documents and processed trades
+  (soft-delete with retained audit/evidence; removed from active lists).
+- Git-diff-style discrepancy viewer for field-level matching and
+  reconciliation (internal book `-` vs extracted confirmation `+`).
 - Internal trade management and trade list/detail/create endpoints.
 - Document upload validation (extension, MIME fallback, magic bytes, size)
   with content hashed by SHA-256 and stored outside the repository.
@@ -89,11 +98,13 @@ TradeSync AI provides:
 - Confirmation workflow: pending approval, approval and confirmation content
   generation.
 - Analytics endpoints and audit log API.
-- Alembic initial migration and a pytest API/unit test suite.
+- Google Gemini discrepancy explanations grounded strictly in deterministic
+  match data, with stored results and a deterministic fallback when no API key
+  is configured or the provider fails.
+- Alembic migrations and a pytest API/unit test suite.
 
 ### Planned / Not Yet Implemented
 
-- LLM-generated discrepancy explanations and recommendations (Phase 6).
 - Machine-learning-based risk ranking (only a transparent rule-based score is
   implemented).
 - Frontend integration with the backend API.
@@ -115,7 +126,7 @@ TradeSync AI provides:
 | Fuzzy Matching | RapidFuzz | Implemented |
 | Financial Arithmetic | Python `Decimal` | Implemented |
 | Rule-based Risk Scoring | Transparent deterministic scoring | Implemented |
-| LLM API | Planned | Not implemented |
+| LLM API | Google Gemini REST API (optional) + deterministic fallback | Implemented |
 | Machine Learning | scikit-learn | Not implemented |
 | Testing | pytest, httpx, Ruff; frontend Vitest | Backend implemented |
 | Infrastructure | Docker / Compose | Planned (Phase 7) |
@@ -295,6 +306,9 @@ OpenAPI documentation is served at `/docs` and `/openapi.json`.
 | `POST` | `/auth/register` | Public | Register `analyst` or `viewer` (other roles rejected) |
 | `POST` | `/auth/login` | Public | JSON email/password login; returns JWT bearer token and user |
 | `GET` | `/auth/me` | Authenticated | Current user profile |
+| `GET` | `/auth/admin/users` | `admin` | List users with `role`, `approval_status` and `q` filters |
+| `POST` | `/auth/admin/users/{user_id}/approve` | `admin` | Approve a pending registration and activate the account |
+| `POST` | `/auth/admin/users/{user_id}/reject` | `admin` | Reject a pending registration with optional reason |
 
 ### Trades
 
@@ -304,15 +318,17 @@ OpenAPI documentation is served at `/docs` and `/openapi.json`.
 | `GET` | `/trades/{trade_id}` | Authenticated | Trade detail with counterparty |
 | `POST` | `/trades` | `admin`, `ops_manager`, `analyst` | Create internal trade (unique reference) |
 | `POST` | `/trades/match` | `admin`, `ops_manager`, `analyst` | Run/associate deterministic matching for an extracted record; optional `internal_trade_id` forces a trade |
+| `POST` | `/trades/{trade_id}/deletion-request` | `admin`, `ops_manager`, `analyst` | Request admin-approved soft deletion of a trade |
 
 ### Documents
 
 | Method | Path | Access | Description |
 | --- | --- | --- | --- |
-| `POST` | `/documents/upload` | `admin`, `ops_manager`, `analyst` | Multipart upload with validation and storage |
-| `GET` | `/documents` | Authenticated | Paginated list with `q`, `status`, `format` filters |
+| `POST` | `/documents/upload` | `admin`, `ops_manager`, `analyst` | Multipart upload with validation and storage; `source_type=internal|external` (default `external`) |
+| `GET` | `/documents` | Authenticated | Paginated list with `q`, `status`, `format`, `source_type` filters (soft-deleted documents hidden) |
 | `GET` | `/documents/{document_id}` | Authenticated | Document detail with extracted records and match results |
-| `POST` | `/documents/{document_id}/process` | `admin`, `ops_manager`, `analyst` | Extract fields, persist records, run matching and create exceptions; idempotent for processed documents |
+| `POST` | `/documents/{document_id}/process` | `admin`, `ops_manager`, `analyst` | Extract fields, persist records, run matching and create exceptions for external documents; internal documents skip auto-matching |
+| `POST` | `/documents/{document_id}/deletion-request` | `admin`, `ops_manager`, `analyst` | Request admin-approved soft deletion of a document |
 
 ### Exceptions
 
@@ -323,6 +339,10 @@ OpenAPI documentation is served at `/docs` and `/openapi.json`.
 | `POST` | `/exceptions/{exception_id}/assign` | `admin`, `ops_manager`, `analyst` | Assign to an active reviewer; moves open exception to `in_review` |
 | `POST` | `/exceptions/{exception_id}/approve` | `admin`, `ops_manager` | Approve exception with optional note |
 | `POST` | `/exceptions/{exception_id}/resolve` | `admin`, `ops_manager`, `analyst` | Resolve with note/action; applying a correction requires approval, approver role and dual control (approver cannot apply their own approved correction) |
+| `POST` | `/exceptions/{exception_id}/explanation` | `admin`, `ops_manager`, `analyst` | Generate/re-generate and store a Gemini-grounded explanation (deterministic fallback if key is missing or provider fails); also returned in exception detail |
+| `GET` | `/deletion-requests` | `admin`, `ops_manager`, `analyst` | List deletion requests with optional `status` and `entity_type` filters |
+| `POST` | `/deletion-requests/{request_id}/approve` | `admin` | Approve a pending deletion request and soft-delete the document/trade |
+| `POST` | `/deletion-requests/{request_id}/reject` | `admin` | Reject a pending deletion request |
 
 ### Confirmations, Analytics and Audit
 
@@ -356,7 +376,7 @@ uv run uvicorn app.main:app --reload
 # API: http://localhost:8000/api/v1/health
 # Docs: http://localhost:8000/docs
 
-# Frontend (standalone demo)
+# Frontend
 cd ../frontend
 npm install
 npm run dev
@@ -398,6 +418,9 @@ Copy `backend/.env.example` to `backend/.env`. Key settings:
 | `MATCHING_MIN_CANDIDATE_SCORE` | `0.55` | Minimum candidate score |
 | `RISK_HIGH_THRESHOLD`, `RISK_CRITICAL_THRESHOLD` | `70`, `85` | Rule-based risk thresholds |
 | `REQUIRE_DUAL_APPROVAL` | `true` | Approver cannot apply their own correction |
+| `GEMINI_API_KEY` | empty placeholder | Google Gemini API key; leave empty for deterministic fallback |
+| `GEMINI_MODEL` | `gemini-2.0-flash` | Gemini model used for grounded explanations |
+| `GEMINI_TIMEOUT_SECONDS` | `20` | Timeout for Gemini requests before falling back |
 
 Secrets must come from environment variables or `.env` and never be committed.
 
@@ -483,19 +506,15 @@ TOKEN=$(curl -s -X POST http://localhost:8000/api/v1/auth/login \
 
 | Phase | Status | Notes |
 | --- | --- | --- |
-| Frontend demo | Implemented | React SPA with local mock data; backend integration pending |
+| Frontend | Implemented | React SPA connected to backend APIs, admin approval UI, diff viewer and Gemini explanation controls |
 | Phase 3 — Backend development | Implemented | FastAPI modules, SQLAlchemy models, Alembic migration, auth/RBAC, REST endpoints |
 | Phase 4 — Document extraction | Implemented | Validation, PDF/OCR, XLSX/CSV, EML/MSG, SWIFT, TXT, spaCy hints, field validation and persistence |
 | Phase 5 — Trade matching engine | Implemented | Deterministic categories, Decimal tolerances, RapidFuzz, candidate explanation, duplicate prevention, exceptions |
-| Phase 6 — AI explanations & risk intelligence | Partially implemented | Transparent rule-based risk scoring is implemented; LLM explanations and ML ranking are not |
+| Phase 6 — AI explanations & risk intelligence | Partially implemented | Gemini-backed grounded explanations with deterministic fallback and transparent rule-based risk scoring are implemented; ML ranking is not |
 | Phase 7 — Security, testing & deployment | Partially implemented | Auth/RBAC, upload restrictions, audit, pytest and Ruff are implemented; Docker/Compose and full frontend integration are not |
 
 ## Future Roadmap
 
-- Connect the React frontend to the backend API and replace mock/local state
-  with real API calls while preserving loading/empty/error states.
-- Add LLM-generated explanations that only describe discrepancies already
-  identified by the matching engine and never invent values or declare a match.
 - Add Dockerfiles and Docker Compose for frontend, backend and PostgreSQL, with
   production configuration guidance and health checks.
 - Add background processing for large document batches, OCR language packs and

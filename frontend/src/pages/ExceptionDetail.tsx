@@ -148,6 +148,7 @@ export function ExceptionDetailPage() {
   const { state, actions } = useApp();
   const { toast } = useToast();
   const [mode, setMode] = useState<ActionMode | null>(null);
+  const [generatingExplanation, setGeneratingExplanation] = useState(false);
 
   const exception = useMemo(
     () => (exceptionId ? getExceptionById(state, exceptionId) : undefined),
@@ -205,6 +206,11 @@ export function ExceptionDetailPage() {
   const currentRole = state.currentUser?.role;
   const canReview = isReviewerRole(currentRole);
   const canApprove = isApproverRole(currentRole);
+  const aiExplanation = exception.explanation;
+  const recommendedActions =
+    aiExplanation && aiExplanation.recommended_next_steps.length > 0
+      ? aiExplanation.recommended_next_steps
+      : RECOMMENDED_ACTIONS[exception.category];
   const dualApproval = state.settings.workflow.requireDualApproval;
   const correctionBlockedByDualApproval =
     dualApproval &&
@@ -292,6 +298,36 @@ export function ExceptionDetailPage() {
             : "The server rejected the requested action.",
         type: "error",
       });
+    }
+  };
+
+  const handleGenerateExplanation = async () => {
+    setGeneratingExplanation(true);
+    try {
+      const generated = await actions.generateExplanation(exception.id);
+      toast({
+        title:
+          generated.source === "gemini"
+            ? "AI explanation generated"
+            : "Fallback explanation generated",
+        description:
+          generated.source === "gemini"
+            ? `Gemini (${generated.model ?? "model"}) produced a grounded explanation.`
+            : generated.error ??
+              "Gemini is unavailable; the deterministic fallback was generated.",
+        type: generated.source === "gemini" ? "success" : "warning",
+      });
+    } catch (error) {
+      toast({
+        title: "Explanation failed",
+        description:
+          error instanceof Error
+            ? error.message
+            : "Unable to generate an explanation.",
+        type: "error",
+      });
+    } finally {
+      setGeneratingExplanation(false);
     }
   };
 
@@ -424,37 +460,119 @@ export function ExceptionDetailPage() {
                 <div>
                   <CardTitle>Discrepancy explanation</CardTitle>
                   <p className="mt-0.5 text-[10px] text-slate-500">
-                    Generated from the deterministic match result — not a record
+                    Grounded in the deterministic match result — never a record
                     modification
                   </p>
                 </div>
               </div>
-              <Badge variant="outline" className="text-[9px]">
-                Explainable AI
-              </Badge>
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge
+                  variant={
+                    aiExplanation?.source === "gemini"
+                      ? "accent"
+                      : aiExplanation
+                        ? "warning"
+                        : "outline"
+                  }
+                  className="text-[9px]"
+                >
+                  {aiExplanation?.source === "gemini"
+                    ? `Gemini · ${aiExplanation.model ?? "model"}`
+                    : aiExplanation
+                      ? "Deterministic fallback"
+                      : "Explainable AI"}
+                </Badge>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  loading={generatingExplanation}
+                  disabled={!canReview || generatingExplanation}
+                  title={
+                    canReview
+                      ? "Generate a Gemini-backed explanation stored on this exception"
+                      : "Reviewer role required"
+                  }
+                  onClick={() => void handleGenerateExplanation()}
+                >
+                  <Sparkles className="h-3 w-3" />
+                  {aiExplanation ? "Regenerate AI explanation" : "Generate AI explanation"}
+                </Button>
+              </div>
             </CardHeader>
             <CardContent>
-              <p className="text-[12px] font-medium text-slate-100">
-                {explanation.headline}
-              </p>
-              <div className="mt-2.5 space-y-2">
-                {explanation.paragraphs.map((paragraph, index) => (
-                  <p
-                    key={index}
-                    className="text-[11px] leading-relaxed text-slate-400"
-                  >
-                    {paragraph}
+              {aiExplanation ? (
+                <>
+                  <p className="text-[12px] font-medium text-slate-100">
+                    {aiExplanation.headline}
                   </p>
-                ))}
-              </div>
-              <div className="mt-3 flex items-start gap-2 rounded-lg border border-white/[0.06] bg-white/[0.02] px-3 py-2">
-                <BrainCircuit className="mt-0.5 h-3 w-3 shrink-0 text-slate-500" />
-                <p className="text-[9px] leading-relaxed text-slate-500">
-                  {explanation.confidenceNote} Recommendations are advisory.
-                  Reviewer authorization is required before any financial record
-                  is changed.
-                </p>
-              </div>
+                  <p className="mt-2 text-[11px] leading-relaxed text-slate-400">
+                    {aiExplanation.summary}
+                  </p>
+                  {aiExplanation.discrepancy_explanations.length > 0 ? (
+                    <div className="mt-3 space-y-2">
+                      {aiExplanation.discrepancy_explanations.map((entry, index) => (
+                        <div
+                          key={`${entry.field}-${index}`}
+                          className="rounded-lg border border-white/[0.06] bg-white/[0.02] px-3 py-2"
+                        >
+                          <p className="font-mono text-[9px] uppercase tracking-wide text-accent-300">
+                            {entry.field}
+                          </p>
+                          <p className="mt-1 text-[11px] leading-relaxed text-slate-400">
+                            {entry.explanation}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  ) : null}
+                  <div className="mt-3 flex items-start gap-2 rounded-lg border border-white/[0.06] bg-white/[0.02] px-3 py-2">
+                    <BrainCircuit className="mt-0.5 h-3 w-3 shrink-0 text-slate-500" />
+                    <p className="text-[9px] leading-relaxed text-slate-500">
+                      {aiExplanation.confidence_note} Recommendations are
+                      advisory. Reviewer authorization is required before any
+                      financial record is changed.
+                    </p>
+                  </div>
+                  {aiExplanation.error ? (
+                    <p className="mt-2 text-[9px] leading-relaxed text-caution-400">
+                      {aiExplanation.error}
+                    </p>
+                  ) : null}
+                  {exception.explanationGeneratedAt ? (
+                    <p className="mt-2 font-mono text-[9px] text-slate-600">
+                      Generated {formatDateTime(exception.explanationGeneratedAt)}
+                    </p>
+                  ) : null}
+                </>
+              ) : (
+                <>
+                  <p className="text-[12px] font-medium text-slate-100">
+                    {explanation.headline}
+                  </p>
+                  <div className="mt-2.5 space-y-2">
+                    {explanation.paragraphs.map((paragraph, index) => (
+                      <p
+                        key={index}
+                        className="text-[11px] leading-relaxed text-slate-400"
+                      >
+                        {paragraph}
+                      </p>
+                    ))}
+                  </div>
+                  <div className="mt-3 flex items-start gap-2 rounded-lg border border-white/[0.06] bg-white/[0.02] px-3 py-2">
+                    <BrainCircuit className="mt-0.5 h-3 w-3 shrink-0 text-slate-500" />
+                    <p className="text-[9px] leading-relaxed text-slate-500">
+                      {explanation.confidenceNote} Recommendations are advisory.
+                      Reviewer authorization is required before any financial
+                      record is changed.
+                    </p>
+                  </div>
+                  <p className="mt-2 text-[9px] leading-relaxed text-slate-600">
+                    Generate an AI explanation to store a Gemini-assisted
+                    narrative with recommended next steps on this exception.
+                  </p>
+                </>
+              )}
             </CardContent>
           </Card>
 
@@ -467,7 +585,7 @@ export function ExceptionDetailPage() {
             </CardHeader>
             <div className="px-5 py-4">
               <div className="space-y-2.5">
-                {RECOMMENDED_ACTIONS[exception.category].map((action, index) => (
+                {recommendedActions.map((action, index) => (
                   <div key={action} className="flex items-start gap-2.5">
                     <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-white/[0.08] bg-white/[0.03] font-mono text-[8px] text-slate-500">
                       {index + 1}

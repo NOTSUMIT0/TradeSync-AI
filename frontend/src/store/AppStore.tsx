@@ -15,6 +15,7 @@ import type {
   DocumentDetail,
   DocumentRead,
   ExceptionRead,
+  ExplanationRead,
   ExtractedTradeRecordRead,
   MatchResultRead,
   PublicSettingsRead,
@@ -26,6 +27,7 @@ import {
   ApiError,
   approveConfirmation as apiApproveConfirmation,
   approveException as apiApproveException,
+  generateExceptionExplanation as apiGenerateExceptionExplanation,
   assignException as apiAssignException,
   createConfirmation as apiCreateConfirmation,
   createTrade as apiCreateTrade,
@@ -125,6 +127,7 @@ interface AppActions {
     note?: string,
   ) => Promise<void>;
   approveException: (exceptionId: string, note?: string) => Promise<void>;
+  generateExplanation: (exceptionId: string) => Promise<ExplanationRead>;
   resolveException: (
     exceptionId: string,
     payload: ResolvePayload,
@@ -560,6 +563,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [refresh],
   );
 
+  const generateExplanation = useCallback(
+    async (exceptionId: string) => {
+      const result = await apiGenerateExceptionExplanation(exceptionId);
+      await refresh();
+      return result;
+    },
+    [refresh],
+  );
+
   const resolveException = useCallback(
     async (exceptionId: string, payload: ResolvePayload) => {
       await apiResolveException(exceptionId, {
@@ -668,6 +680,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       manualMatch,
       assignException,
       approveException,
+      generateExplanation,
       resolveException,
       createConfirmation,
       approveConfirmation,
@@ -688,6 +701,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       manualMatch,
       assignException,
       approveException,
+      generateExplanation,
       resolveException,
       createConfirmation,
       approveConfirmation,

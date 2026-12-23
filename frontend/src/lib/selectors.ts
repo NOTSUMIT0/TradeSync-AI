@@ -339,6 +339,8 @@ export function getExceptionViews(state: AppState): ExceptionView[] {
         approvalNote: exception.approval_note,
         resolutionAction: exception.resolution_action,
         resolvedByName: exception.resolved_by_name,
+        explanation: exception.explanation ?? null,
+        explanationGeneratedAt: exception.explanation_generated_at ?? null,
       };
     })
     .sort((a, b) => b.riskScore - a.riskScore);

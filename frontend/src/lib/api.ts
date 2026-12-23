@@ -11,6 +11,7 @@ import type {
   ExceptionAnalytics,
   ExceptionDetail,
   ExceptionRead,
+  ExplanationRead,
   MatchingAnalytics,
   MatchResultRead,
   OverviewAnalytics,
@@ -443,6 +444,14 @@ export function resolveException(
   return request<ExceptionRead>(`/exceptions/${exceptionId}/resolve`, {
     method: "POST",
     body: payload,
+  });
+}
+
+export function generateExceptionExplanation(
+  exceptionId: string,
+): Promise<ExplanationRead> {
+  return request<ExplanationRead>(`/exceptions/${exceptionId}/explanation`, {
+    method: "POST",
   });
 }
 
