@@ -19,6 +19,7 @@ from app.schemas.documents import (
 )
 from app.schemas.trades import MatchResultRead
 from app.services.document_service import (
+    delete_document,
     get_document_or_404,
     process_document,
     upload_document,
@@ -156,3 +157,14 @@ def process_document_endpoint(
         ]
         or list(exception_ids),
     )
+
+
+@router.delete("/{document_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_document_endpoint(
+    document_id: UUID,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_reviewer),
+) -> None:
+    """Delete an ingested document and its linked extraction/match records."""
+    document = get_document_or_404(db, document_id)
+    delete_document(db, document, actor=current_user)

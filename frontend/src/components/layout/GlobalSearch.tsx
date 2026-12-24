@@ -252,11 +252,11 @@ export function NotificationList({
 }) {
   const unread = state.notifications.filter((item) => !item.read).length;
   return (
-    <div className="w-[360px] max-w-[calc(100vw-2rem)]">
-      <div className="flex items-center justify-between gap-2 px-2.5 py-1.5">
+    <div className="flex w-full flex-col">
+      <div className="flex items-center justify-between gap-2 border-b border-white/[0.07] px-3.5 py-2.5">
         <div>
           <p className="text-xs font-semibold text-slate-100">Notifications</p>
-          <p className="text-[10px] text-slate-500">
+          <p className="mt-0.5 text-[10px] text-slate-500">
             {unread > 0
               ? `${unread} unread · ${state.notifications.length} total`
               : `All caught up · ${state.notifications.length} in history`}
@@ -269,7 +269,7 @@ export function NotificationList({
               event.stopPropagation();
               onReadAll();
             }}
-            className="inline-flex items-center gap-1 rounded-md border border-white/[0.1] px-1.5 py-1 text-[10px] font-medium text-slate-200 transition hover:border-white/20 hover:bg-white/[0.06] hover:text-white"
+            className="inline-flex items-center gap-1 rounded-md border border-white/[0.1] px-2 py-1 text-[10px] font-medium text-slate-200 transition hover:border-white/20 hover:bg-white/[0.06] hover:text-white"
           >
             <CheckCheck className="h-3 w-3" /> Mark all as read
           </button>
@@ -279,7 +279,7 @@ export function NotificationList({
           </span>
         )}
       </div>
-      <div className="scrollbar-thin max-h-[420px] overflow-y-auto py-1">
+      <div className="scrollbar-thin max-h-[320px] space-y-1.5 overflow-y-scroll p-2">
         {state.notifications.length === 0 ? (
           <p className="px-4 py-8 text-center text-[11px] text-slate-500">
             No notifications. Operational alerts will appear here.
@@ -289,10 +289,10 @@ export function NotificationList({
           <div
             key={item.id}
             className={cn(
-              "mx-1 flex items-start gap-2 rounded-lg border-l-2 px-2 py-2 transition",
+              "flex items-start gap-2.5 rounded-lg border px-2.5 py-2 transition",
               item.read
-                ? "border-l-transparent hover:bg-white/[0.03]"
-                : "border-l-slate-200 bg-white/[0.05] hover:bg-white/[0.07]",
+                ? "border-transparent hover:bg-white/[0.03]"
+                : "border-white/[0.08] bg-white/[0.04] hover:bg-white/[0.06]",
             )}
           >
             <Link
@@ -301,7 +301,7 @@ export function NotificationList({
                 onRead(item.id);
                 onNavigate?.();
               }}
-              className="flex min-w-0 flex-1 gap-2.5 py-0.5"
+              className="flex min-w-0 flex-1 items-start gap-2.5"
             >
               <span
                 className={cn(
@@ -362,7 +362,7 @@ export function NotificationList({
           </div>
         ))}
       </div>
-      <div className="border-t border-white/[0.07] px-3 py-2">
+      <div className="border-t border-white/[0.07] px-3.5 py-2">
         <Link
           to="/audit"
           onClick={onNavigate}

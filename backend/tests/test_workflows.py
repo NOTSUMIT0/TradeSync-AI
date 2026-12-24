@@ -509,3 +509,40 @@ def test_delete_processed_trade_removes_confirmation(
     )
     assert deleted.status_code == 204, deleted.text
     assert client.get("/api/v1/confirmations", headers=headers).json()["total"] == 0
+
+
+def test_delete_document_cleans_links_resets_trade_and_audits(
+    auth_user, client: TestClient
+) -> None:
+    analyst = auth_user(UserRole.ANALYST)
+    viewer = auth_user(UserRole.VIEWER)
+    headers = analyst["headers"]
+
+    trade = client.post("/api/v1/trades", json=trade_payload(), headers=headers).json()
+    matched = _process_text(client, headers, confirmation_text(), "exact.txt")
+    document_id = matched["document"]["id"]
+
+    viewer_delete = client.delete(
+        f"/api/v1/documents/{document_id}", headers=viewer["headers"]
+    )
+    assert viewer_delete.status_code == 403
+
+    deleted = client.delete(f"/api/v1/documents/{document_id}", headers=headers)
+    assert deleted.status_code == 204, deleted.text
+    assert (
+        client.get(f"/api/v1/documents/{document_id}", headers=headers).status_code
+        == 404
+    )
+    assert client.get("/api/v1/confirmations", headers=headers).json()["total"] == 0
+
+    trade_after = client.get(f"/api/v1/trades/{trade['id']}", headers=headers).json()
+    assert trade_after["status"] == "pending"
+
+    audit = client.get(
+        "/api/v1/audit-logs",
+        params={"event_type": "Document deleted", "page_size": 20},
+        headers=headers,
+    ).json()
+    assert audit["total"] == 1
+    assert audit["items"][0]["entity_id"] == document_id
+    assert audit["items"][0]["new_status"] == "deleted"

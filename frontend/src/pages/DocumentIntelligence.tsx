@@ -236,10 +236,12 @@ export function DocumentIntelligencePage() {
   const [formatFilter, setFormatFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
   const [selected, setSelected] = useState<DocumentRow | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<DocumentRow | null>(null);
+  const [deletingDoc, setDeletingDoc] = useState(false);
 
   const [externalFile, setExternalFile] = useState<File | null>(null);
   const [externalDragging, setExternalDragging] = useState(false);
-  const [internalMode, setInternalMode] = useState<"existing" | "upload">("existing");
+  const [internalMode, setInternalMode] = useState<"existing" | "upload">("upload");
   const [selectedTradeId, setSelectedTradeId] = useState("");
   const [internalFile, setInternalFile] = useState<File | null>(null);
   const [internalDragging, setInternalDragging] = useState(false);
@@ -565,6 +567,32 @@ export function DocumentIntelligencePage() {
     }
   };
 
+  const confirmDeleteDocument = async () => {
+    if (!deleteTarget || !canProcess || deletingDoc) return;
+    setDeletingDoc(true);
+    try {
+      await actions.deleteDocument(deleteTarget.id);
+      if (selected?.id === deleteTarget.id) setSelected(null);
+      toast({
+        title: "Document deleted",
+        description: `${deleteTarget.fileName} was removed and recorded in the audit trail.`,
+        type: "success",
+      });
+      setDeleteTarget(null);
+    } catch (error) {
+      toast({
+        title: "Deletion failed",
+        description:
+          error instanceof Error
+            ? error.message
+            : "The document could not be deleted.",
+        type: "error",
+      });
+    } finally {
+      setDeletingDoc(false);
+    }
+  };
+
   const columns = useMemo<ColumnDef<DocumentRow>[]>(
     () => [
       {
@@ -679,15 +707,31 @@ export function DocumentIntelligencePage() {
         ),
       },
       {
-        id: "preview",
+        id: "actions",
         header: "",
         enableSorting: false,
-        cell: () => (
-          <ChevronRight className="h-3.5 w-3.5 text-slate-600 transition group-hover:text-slate-300" />
+        cell: ({ row }) => (
+          <div className="flex items-center justify-end gap-1">
+            {canProcess ? (
+              <button
+                type="button"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  setDeleteTarget(row.original);
+                }}
+                title="Delete ingested document"
+                aria-label={`Delete ${row.original.fileName}`}
+                className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-transparent text-slate-500 transition hover:border-critical-500/30 hover:bg-critical-500/10 hover:text-critical-400"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </button>
+            ) : null}
+            <ChevronRight className="h-3.5 w-3.5 text-slate-600 transition group-hover:text-slate-300" />
+          </div>
         ),
       },
     ],
-    [state.trades],
+    [canProcess, state.trades],
   );
 
   const maxUploadMb = state.serverSettings?.max_upload_size_mb ?? MAX_SIZE_MB;
@@ -808,7 +852,7 @@ export function DocumentIntelligencePage() {
       <div className="mt-4 grid grid-cols-1 items-stretch gap-4 lg:grid-cols-2">
         {/* LEFT PANEL - External broker confirmation */}
         <section className="flex min-w-0 flex-col rounded-lg border border-white/[0.08] bg-ink-900 shadow-card">
-          <div className="flex items-start justify-between gap-3 border-b border-white/[0.06] px-4 py-3">
+          <div className="flex min-h-[76px] items-start justify-between gap-3 border-b border-white/[0.06] px-4 py-3">
             <div>
               <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-slate-600">
                 External trade record
@@ -824,37 +868,43 @@ export function DocumentIntelligencePage() {
           </div>
           <div className="flex flex-1 flex-col p-4">
             {!externalFile ? (
-              <div
-                onDragOver={(event) => {
-                  event.preventDefault();
-                  if (canProcess && !processing) setExternalDragging(true);
-                }}
-                onDragLeave={() => setExternalDragging(false)}
-                onDrop={onExternalDrop}
-                onClick={() => canProcess && !processing && externalInputRef.current?.click()}
-                className={cn(
-                  "flex flex-1 flex-col items-center justify-center rounded-lg border border-dashed px-6 py-9 text-center transition",
-                  canProcess && !processing
-                    ? "cursor-pointer"
-                    : "cursor-not-allowed opacity-60",
-                  externalDragging
-                    ? "border-slate-300/60 bg-white/[0.06]"
-                    : "border-white/[0.12] bg-white/[0.015] hover:border-white/25 hover:bg-white/[0.035]",
-                )}
-              >
-                <span className="mb-3 flex h-10 w-10 items-center justify-center rounded-lg border border-white/[0.1] bg-white/[0.04] text-slate-300">
-                  <CloudUpload className="h-5 w-5" />
-                </span>
-                <p className="text-xs font-medium text-slate-200">
-                  Drop a broker confirmation here
+              <>
+                <div
+                  onDragOver={(event) => {
+                    event.preventDefault();
+                    if (canProcess && !processing) setExternalDragging(true);
+                  }}
+                  onDragLeave={() => setExternalDragging(false)}
+                  onDrop={onExternalDrop}
+                  onClick={() => canProcess && !processing && externalInputRef.current?.click()}
+                  className={cn(
+                    "flex h-[172px] flex-col items-center justify-center rounded-lg border border-dashed px-6 py-5 text-center transition",
+                    canProcess && !processing
+                      ? "cursor-pointer"
+                      : "cursor-not-allowed opacity-60",
+                    externalDragging
+                      ? "border-slate-300/60 bg-white/[0.06]"
+                      : "border-white/[0.12] bg-white/[0.015] hover:border-white/25 hover:bg-white/[0.035]",
+                  )}
+                >
+                  <span className="mb-2.5 flex h-9 w-9 items-center justify-center rounded-lg border border-white/[0.1] bg-white/[0.04] text-slate-300">
+                    <CloudUpload className="h-4 w-4" />
+                  </span>
+                  <p className="text-xs font-medium text-slate-200">
+                    Drop a broker confirmation here
+                  </p>
+                  <p className="mt-1 text-[10px] text-slate-500">
+                    PDF, XLSX/XLS, CSV, EML, MSG, TXT/SWIFT or image · max {maxUploadMb} MB
+                  </p>
+                  <span className="mt-2.5 inline-flex items-center gap-1 rounded-md border border-white/[0.08] bg-white/[0.03] px-2.5 py-1 text-[10px] text-slate-300">
+                    Browse files <ArrowRight className="h-3 w-3" />
+                  </span>
+                </div>
+                <p className="mt-3 flex items-start gap-2 text-[10px] leading-relaxed text-slate-500">
+                  <ScanLine className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-600" />
+                  External confirmations are extracted and matched when you run Process & Reconcile.
                 </p>
-                <p className="mt-1 text-[10px] text-slate-500">
-                  PDF, XLSX/XLS, CSV, EML, MSG, TXT/SWIFT or image · max {maxUploadMb} MB
-                </p>
-                <span className="mt-3 inline-flex items-center gap-1 rounded-md border border-white/[0.08] bg-white/[0.03] px-2.5 py-1 text-[10px] text-slate-300">
-                  Browse files <ArrowRight className="h-3 w-3" />
-                </span>
-              </div>
+              </>
             ) : (
               <div className="flex flex-1 flex-col">
                 <div className="rounded-lg border border-white/[0.08] bg-white/[0.02] p-3.5">
@@ -930,7 +980,7 @@ export function DocumentIntelligencePage() {
 
         {/* RIGHT PANEL - Internal trade record */}
         <section className="flex min-w-0 flex-col rounded-lg border border-white/[0.08] bg-ink-900 shadow-card">
-          <div className="flex items-start justify-between gap-3 border-b border-white/[0.06] px-4 py-3">
+          <div className="flex min-h-[76px] items-start justify-between gap-3 border-b border-white/[0.06] px-4 py-3">
             <div>
               <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-slate-600">
                 Internal trade record
@@ -939,42 +989,12 @@ export function DocumentIntelligencePage() {
                 Book of record
               </h2>
               <p className="mt-0.5 text-[10px] text-slate-500">
-                Select an existing trade or upload the internal record
+                Upload the internal record or select an existing trade
               </p>
             </div>
             <Badge variant={internalBadgeVariant}>{internalStatus}</Badge>
           </div>
           <div className="flex flex-1 flex-col p-4">
-            <div className="mb-3 grid grid-cols-2 gap-1 rounded-lg border border-white/[0.07] bg-ink-950/60 p-1">
-              {(
-                [
-                  { value: "existing", label: "Select existing trade" },
-                  { value: "upload", label: "Upload record" },
-                ] as const
-              ).map((item) => (
-                <button
-                  key={item.value}
-                  type="button"
-                  disabled={processing || !canProcess}
-                  onClick={() => {
-                    if (processing) return;
-                    if (item.value !== internalMode) {
-                      setInternalMode(item.value);
-                      clearResult();
-                    }
-                  }}
-                  className={cn(
-                    "h-8 rounded-md text-[11px] font-medium transition disabled:cursor-not-allowed disabled:opacity-60",
-                    internalMode === item.value
-                      ? "bg-white/10 text-white"
-                      : "text-slate-500 hover:text-slate-300",
-                  )}
-                >
-                  {item.label}
-                </button>
-              ))}
-            </div>
-
             {internalMode === "existing" ? (
               <div className="flex flex-1 flex-col">
                 <Label htmlFor="internal-trade-select">Internal trade record</Label>
@@ -1054,39 +1074,45 @@ export function DocumentIntelligencePage() {
             ) : (
               <div className="flex flex-1 flex-col">
                 {!internalFile ? (
-                  <div
-                    onDragOver={(event) => {
-                      event.preventDefault();
-                      if (canProcess && !processing) setInternalDragging(true);
-                    }}
-                    onDragLeave={() => setInternalDragging(false)}
-                    onDrop={onInternalDrop}
-                    onClick={() =>
-                      canProcess && !processing && internalInputRef.current?.click()
-                    }
-                    className={cn(
-                      "flex flex-1 flex-col items-center justify-center rounded-lg border border-dashed px-6 py-9 text-center transition",
-                      canProcess && !processing
-                        ? "cursor-pointer"
-                        : "cursor-not-allowed opacity-60",
-                      internalDragging
-                        ? "border-slate-300/60 bg-white/[0.06]"
-                        : "border-white/[0.12] bg-white/[0.015] hover:border-white/25 hover:bg-white/[0.035]",
-                    )}
-                  >
-                    <span className="mb-3 flex h-10 w-10 items-center justify-center rounded-lg border border-white/[0.1] bg-white/[0.04] text-slate-300">
-                      <CloudUpload className="h-5 w-5" />
-                    </span>
-                    <p className="text-xs font-medium text-slate-200">
-                      Drop an internal trade record here
+                  <>
+                    <div
+                      onDragOver={(event) => {
+                        event.preventDefault();
+                        if (canProcess && !processing) setInternalDragging(true);
+                      }}
+                      onDragLeave={() => setInternalDragging(false)}
+                      onDrop={onInternalDrop}
+                      onClick={() =>
+                        canProcess && !processing && internalInputRef.current?.click()
+                      }
+                      className={cn(
+                        "flex h-[172px] flex-col items-center justify-center rounded-lg border border-dashed px-6 py-5 text-center transition",
+                        canProcess && !processing
+                          ? "cursor-pointer"
+                          : "cursor-not-allowed opacity-60",
+                        internalDragging
+                          ? "border-slate-300/60 bg-white/[0.06]"
+                          : "border-white/[0.12] bg-white/[0.015] hover:border-white/25 hover:bg-white/[0.035]",
+                      )}
+                    >
+                      <span className="mb-2.5 flex h-9 w-9 items-center justify-center rounded-lg border border-white/[0.1] bg-white/[0.04] text-slate-300">
+                        <CloudUpload className="h-4 w-4" />
+                      </span>
+                      <p className="text-xs font-medium text-slate-200">
+                        Drop an internal trade record here
+                      </p>
+                      <p className="mt-1 text-[10px] text-slate-500">
+                        PDF, XLSX/XLS, CSV, EML, MSG, TXT/SWIFT or image · max {maxUploadMb} MB
+                      </p>
+                      <span className="mt-2.5 inline-flex items-center gap-1 rounded-md border border-white/[0.08] bg-white/[0.03] px-2.5 py-1 text-[10px] text-slate-300">
+                        Browse files <ArrowRight className="h-3 w-3" />
+                      </span>
+                    </div>
+                    <p className="mt-3 flex items-start gap-2 text-[10px] leading-relaxed text-slate-500">
+                      <ScanLine className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-600" />
+                      Internal records are created and reconciled when you run Process & Reconcile.
                     </p>
-                    <p className="mt-1 text-[10px] text-slate-500">
-                      PDF, XLSX/XLS, CSV, EML, MSG, TXT/SWIFT or image · max {maxUploadMb} MB
-                    </p>
-                    <span className="mt-3 inline-flex items-center gap-1 rounded-md border border-white/[0.08] bg-white/[0.03] px-2.5 py-1 text-[10px] text-slate-300">
-                      Browse files <ArrowRight className="h-3 w-3" />
-                    </span>
-                  </div>
+                  </>
                 ) : (
                   <div className="flex flex-1 flex-col">
                     <div className="rounded-lg border border-white/[0.08] bg-white/[0.02] p-3.5">
@@ -1176,6 +1202,36 @@ export function DocumentIntelligencePage() {
                 )}
               </div>
             )}
+
+            <div className="mt-3 grid grid-cols-2 gap-1 rounded-lg border border-white/[0.07] bg-ink-950/60 p-1">
+              {(
+                [
+                  { value: "upload", label: "Upload record" },
+                  { value: "existing", label: "Select existing trade" },
+                ] as const
+              ).map((item) => (
+                <button
+                  key={item.value}
+                  type="button"
+                  disabled={processing || !canProcess}
+                  onClick={() => {
+                    if (processing) return;
+                    if (item.value !== internalMode) {
+                      setInternalMode(item.value);
+                      clearResult();
+                    }
+                  }}
+                  className={cn(
+                    "h-7 rounded-md text-[11px] font-medium transition disabled:cursor-not-allowed disabled:opacity-60",
+                    internalMode === item.value
+                      ? "bg-white/10 text-white"
+                      : "text-slate-500 hover:text-slate-300",
+                  )}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
           </div>
         </section>
       </div>
@@ -1615,6 +1671,19 @@ export function DocumentIntelligencePage() {
         size="lg"
         footer={
           <>
+            {selected && canProcess ? (
+              <Button
+                variant="danger"
+                size="md"
+                onClick={() => {
+                  const target = selected;
+                  setSelected(null);
+                  setDeleteTarget(target);
+                }}
+              >
+                <Trash2 className="h-3.5 w-3.5" /> Delete document
+              </Button>
+            ) : null}
             <Button variant="ghost" size="md" onClick={() => setSelected(null)}>
               Close
             </Button>
@@ -1644,6 +1713,73 @@ export function DocumentIntelligencePage() {
         }
       >
         {selected ? <DocumentPreview document={selected} /> : null}
+      </Dialog>
+
+      <Dialog
+        open={deleteTarget !== null}
+        onClose={() => {
+          if (!deletingDoc) setDeleteTarget(null);
+        }}
+        title="Delete ingested document"
+        description="Remove this document and its extracted/match records from the workspace."
+        size="md"
+        footer={
+          <>
+            <Button
+              variant="ghost"
+              size="md"
+              disabled={deletingDoc}
+              onClick={() => setDeleteTarget(null)}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="danger"
+              size="md"
+              loading={deletingDoc}
+              disabled={!canProcess}
+              onClick={() => void confirmDeleteDocument()}
+            >
+              <Trash2 className="h-3.5 w-3.5" /> Delete document
+            </Button>
+          </>
+        }
+      >
+        {deleteTarget ? (
+          <div className="space-y-3">
+            <div className="flex items-start gap-3 rounded-lg border border-critical-500/25 bg-critical-500/[0.06] px-3.5 py-3">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-critical-400" />
+              <div className="min-w-0 text-[11px] leading-relaxed text-slate-300">
+                <p className="font-medium text-critical-300">
+                  Confirm deletion of {deleteTarget.fileName}
+                </p>
+                <p className="mt-1 text-slate-400">
+                  Extracted records, linked match results, open exceptions and
+                  confirmations produced from this document will be removed, and a
+                  deletion event will be recorded in the audit trail.
+                </p>
+              </div>
+            </div>
+            <div className="rounded-lg border border-white/[0.08] bg-white/[0.02]">
+              {[
+                { label: "File name", value: deleteTarget.fileName },
+                { label: "Format", value: deleteTarget.format },
+                { label: "Category", value: deleteTarget.category },
+                { label: "Status", value: statusLabel(deleteTarget.status) },
+              ].map((item) => (
+                <div
+                  key={item.label}
+                  className="flex items-center justify-between gap-4 border-b border-white/[0.05] px-3.5 py-2 last:border-b-0"
+                >
+                  <span className="text-[10px] text-slate-500">{item.label}</span>
+                  <span className="text-right text-[11px] text-slate-200">
+                    {item.value}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : null}
       </Dialog>
     </div>
   );

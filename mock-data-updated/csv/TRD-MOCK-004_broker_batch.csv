@@ -1,0 +1,4 @@
+Trade Reference,Instrument,Counterparty,Quantity,Price,Currency,Trade Date,Settlement Date,Transaction Type
+TRD-MOCK-004,Apple Inc. (AAPL) ISIN US0378331005,Goldman Sachs International,750,189.25,USD,2026-12-22,2026-12-24,Buy
+TRD-MOCK-005,Tesla Inc. (TSLA) ISIN US88160R1014,Morgan Stanley & Co. International,300,245.80,USD,2026-12-22,2026-12-24,Sell
+TRD-MOCK-006,Amazon.com Inc. (AMZN) ISIN US0231351067,J.P. Morgan Securities,150,232.40,USD,2026-12-23,2026-12-28,Buy

@@ -52,7 +52,7 @@ export function AppLayout() {
 
       <div
         className={cn(
-          "flex min-h-screen flex-col transition-[padding] duration-200",
+          "flex min-h-screen flex-col transition-[padding] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]",
           collapsed ? "lg:pl-[72px]" : "lg:pl-[248px]",
         )}
       >
@@ -103,9 +103,11 @@ export function AppLayout() {
             </motion.div>
           </AnimatePresence>
         </main>
-        <footer className="mx-auto flex w-full max-w-[1600px] flex-wrap items-center justify-between gap-2 border-t border-white/[0.05] px-4 py-3.5 text-[10px] text-slate-600 sm:px-6 lg:px-8">
-          <span>TradeSync AI · Post-trade operations workspace</span>
-          <span>Critical actions are recorded in the server audit trail</span>
+        <footer className="flex min-h-16 shrink-0 items-center border-t border-white/[0.07] bg-ink-950">
+          <div className="mx-auto flex w-full max-w-[1600px] flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-2 text-[10px] text-slate-500 sm:px-6 lg:px-8">
+            <span>TradeSync AI · Post-trade operations workspace</span>
+            <span>Critical actions are recorded in the server audit trail</span>
+          </div>
         </footer>
       </div>
     </div>

@@ -110,8 +110,9 @@ export function OverviewPage() {
         }
       />
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6">
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-6">
         <KpiCard
+          compact
           label="Trades processed"
           value={formatNumber(kpis.totalProcessed)}
           icon={<Layers3 className="h-3.5 w-3.5" />}
@@ -122,6 +123,7 @@ export function OverviewPage() {
           sub="vs prior 7d"
         />
         <KpiCard
+          compact
           label="Successfully matched"
           value={formatNumber(kpis.matched)}
           icon={<CheckCircle2 className="h-3.5 w-3.5" />}
@@ -129,13 +131,15 @@ export function OverviewPage() {
           trend={{ value: `${kpis.resolvedExceptions} exceptions closed`, direction: "flat" }}
         />
         <KpiCard
+          compact
           label="Unmatched trades"
           value={formatNumber(kpis.unmatched)}
           icon={<AlertTriangle className="h-3.5 w-3.5" />}
           tone="warning"
-          sub={`${state.confirmations.filter((item) => item.status === "pending_approval").length} confirmations awaiting approval`}
+          sub={`${state.confirmations.filter((item) => item.status === "pending_approval").length} awaiting approval`}
         />
         <KpiCard
+          compact
           label="Pending exceptions"
           value={formatNumber(kpis.pendingExceptions)}
           icon={<ShieldAlert className="h-3.5 w-3.5" />}
@@ -148,6 +152,7 @@ export function OverviewPage() {
           onClick={() => navigate("/exceptions")}
         />
         <KpiCard
+          compact
           label="Automated match rate"
           value={formatPercent(kpis.matchRate)}
           icon={<Gauge className="h-3.5 w-3.5" />}
@@ -159,6 +164,7 @@ export function OverviewPage() {
           sub="across 14 days"
         />
         <KpiCard
+          compact
           label="High-risk trades"
           value={formatNumber(kpis.highRisk)}
           icon={<Flame className="h-3.5 w-3.5" />}
@@ -168,8 +174,9 @@ export function OverviewPage() {
         />
       </div>
 
-      <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-3">
+      <div className="mt-3 grid grid-cols-1 gap-3 xl:grid-cols-3">
         <ChartCard
+          compact
           title="Trade processing volume"
           description="Confirmations received and reconciled over the last 14 days"
           className="xl:col-span-2"
@@ -183,7 +190,7 @@ export function OverviewPage() {
           }
           footer={`${recentVolume} documents processed in the last 7 days · ${previousVolume} in the prior period`}
         >
-          <div className="h-[248px] w-full">
+          <div className="h-[196px] w-full">
             <ResponsiveContainer width="100%" height="100%">
               <ComposedChart
                 data={volume}
@@ -236,6 +243,7 @@ export function OverviewPage() {
         </ChartCard>
 
         <ChartCard
+          compact
           title="Matching outcomes"
           description="Distribution of current reconciliation state"
           actions={
@@ -247,15 +255,15 @@ export function OverviewPage() {
             </Link>
           }
         >
-          <div className="relative mx-auto h-[168px] w-full">
+          <div className="relative mx-auto h-[140px] w-full">
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
                 <Pie
                   data={breakdown}
                   dataKey="value"
                   nameKey="name"
-                  innerRadius={54}
-                  outerRadius={72}
+                  innerRadius={44}
+                  outerRadius={60}
                   paddingAngle={3}
                   stroke="none"
                 >
@@ -300,8 +308,9 @@ export function OverviewPage() {
         </ChartCard>
       </div>
 
-      <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
+      <div className="mt-3 grid grid-cols-1 gap-3 lg:grid-cols-2">
         <ChartCard
+          compact
           title="Daily reconciliation activity"
           description="Automated outcomes by processing day"
           actions={
@@ -314,7 +323,7 @@ export function OverviewPage() {
             />
           }
         >
-          <div className="h-[220px] w-full">
+          <div className="h-[184px] w-full">
             <ResponsiveContainer width="100%" height="100%">
               <ComposedChart
                 data={volume}
@@ -374,6 +383,7 @@ export function OverviewPage() {
         </ChartCard>
 
         <ChartCard
+          compact
           title="Exception distribution"
           description="Open exceptions by category"
           actions={
@@ -385,7 +395,7 @@ export function OverviewPage() {
             </Link>
           }
         >
-          <div className="h-[220px] w-full">
+          <div className="h-[184px] w-full">
             <ResponsiveContainer width="100%" height="100%">
               <ComposedChart
                 layout="vertical"
@@ -423,9 +433,9 @@ export function OverviewPage() {
         </ChartCard>
       </div>
 
-      <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-3">
+      <div className="mt-3 grid grid-cols-1 gap-3 xl:grid-cols-3">
         <Card className="overflow-hidden xl:col-span-2">
-          <CardHeader className="items-center">
+          <CardHeader className="items-center px-4 py-2.5">
             <div>
               <CardTitle>Priority exceptions</CardTitle>
               <p className="mt-0.5 text-[11px] text-slate-500">
@@ -440,16 +450,16 @@ export function OverviewPage() {
             </Link>
           </CardHeader>
           <div className="scrollbar-thin overflow-x-auto">
-            <table className="w-full min-w-[760px] text-left">
+            <table className="w-full min-w-[720px] text-left">
               <thead>
                 <tr className="border-b border-white/[0.05] text-[9px] uppercase tracking-[0.12em] text-slate-600">
-                  <th className="px-5 py-2.5 font-semibold">Trade</th>
-                  <th className="px-3 py-2.5 font-semibold">Counterparty / instrument</th>
-                  <th className="px-3 py-2.5 font-semibold">Value</th>
-                  <th className="px-3 py-2.5 font-semibold">Discrepancy</th>
-                  <th className="px-3 py-2.5 font-semibold">Risk</th>
-                  <th className="px-3 py-2.5 font-semibold">Settlement</th>
-                  <th className="px-5 py-2.5 text-right font-semibold">Status</th>
+                  <th className="px-4 py-2 font-semibold">Trade</th>
+                  <th className="px-3 py-2 font-semibold">Counterparty / instrument</th>
+                  <th className="px-3 py-2 font-semibold">Value</th>
+                  <th className="px-3 py-2 font-semibold">Discrepancy</th>
+                  <th className="px-3 py-2 font-semibold">Risk</th>
+                  <th className="px-3 py-2 font-semibold">Settlement</th>
+                  <th className="px-4 py-2 text-right font-semibold">Status</th>
                 </tr>
               </thead>
               <tbody>
@@ -459,7 +469,7 @@ export function OverviewPage() {
                     onClick={() => navigate(`/exceptions/${exception.id}`)}
                     className="group cursor-pointer border-b border-white/[0.035] transition hover:bg-white/[0.03]"
                   >
-                    <td className="px-5 py-3">
+                    <td className="px-4 py-2">
                       <p className="font-mono text-[11px] text-slate-200">
                         {exception.internalTrade?.tradeId ??
                           exception.tradeReference ??
@@ -469,7 +479,7 @@ export function OverviewPage() {
                         {exception.id}
                       </p>
                     </td>
-                    <td className="px-3 py-3">
+                    <td className="px-3 py-2">
                       <div className="flex items-center gap-2">
                         {exception.internalTrade ? (
                           <DirectionBadge
@@ -489,7 +499,7 @@ export function OverviewPage() {
                         </div>
                       </div>
                     </td>
-                    <td className="px-3 py-3 font-mono text-[11px] tabular-nums text-slate-300">
+                    <td className="px-3 py-2 font-mono text-[11px] tabular-nums text-slate-300">
                       {exception.internalTrade
                         ? formatMoney(
                             exception.internalTrade.quantity *
@@ -499,7 +509,7 @@ export function OverviewPage() {
                           )
                         : formatUsdCompact(exception.exposureUsd)}
                     </td>
-                    <td className="px-3 py-3">
+                    <td className="px-3 py-2">
                       <p className="text-[11px] text-slate-300">
                         {exception.category}
                       </p>
@@ -509,16 +519,16 @@ export function OverviewPage() {
                         · {exception.match.confidence}% confidence
                       </p>
                     </td>
-                    <td className="px-3 py-3">
+                    <td className="px-3 py-2">
                       <div className="flex items-center gap-1.5">
                         <PriorityBadge priority={exception.priority} />
                         <RiskBadge level={exception.riskLevel} showDot={false} />
                       </div>
                     </td>
-                    <td className="px-3 py-3 text-[10px] text-slate-400">
+                    <td className="px-3 py-2 text-[10px] text-slate-400">
                       {formatShortDate(exception.settlementDeadline)}
                     </td>
-                    <td className="px-5 py-3 text-right">
+                    <td className="px-4 py-2 text-right">
                       <ExceptionStatusBadge status={exception.status} />
                     </td>
                   </tr>
@@ -527,27 +537,27 @@ export function OverviewPage() {
             </table>
           </div>
           {exceptions.length === 0 ? (
-            <div className="px-5 py-10 text-center text-xs text-slate-500">
+            <div className="px-4 py-8 text-center text-xs text-slate-500">
               No unresolved exceptions. The queue is clear.
             </div>
           ) : null}
         </Card>
 
-        <div className="grid gap-4">
+        <div className="grid gap-3">
           <ChartCard
+            compact
             title="Risk distribution"
             description="Unresolved exceptions by severity"
-            bodyClassName="p-4"
           >
-            <div className="relative mx-auto h-[132px] w-full">
+            <div className="relative mx-auto h-[112px] w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
                   <Pie
                     data={risk}
                     dataKey="value"
                     nameKey="name"
-                    innerRadius={42}
-                    outerRadius={58}
+                    innerRadius={36}
+                    outerRadius={50}
                     paddingAngle={3}
                     stroke="none"
                   >
@@ -594,13 +604,13 @@ export function OverviewPage() {
           </ChartCard>
 
           <Card>
-            <CardHeader className="py-3">
+            <CardHeader className="px-4 py-2.5">
               <CardTitle>Settlement watch</CardTitle>
               <span className="text-[9px] uppercase tracking-wider text-slate-600">
                 Unresolved
               </span>
             </CardHeader>
-            <div className="space-y-2.5 px-4 py-3.5">
+            <div className="space-y-2 px-4 py-2.5">
               {settlement.map((bucket) => {
                 const max = Math.max(...settlement.map((item) => item.value), 1);
                 return (
@@ -634,8 +644,8 @@ export function OverviewPage() {
         </div>
       </div>
 
-      <Card className="mt-4 overflow-hidden">
-        <CardHeader className="items-center">
+      <Card className="mt-3 overflow-hidden">
+        <CardHeader className="items-center px-4 py-2.5">
           <div>
             <CardTitle>Recent activity</CardTitle>
             <p className="mt-0.5 text-[11px] text-slate-500">
@@ -653,7 +663,7 @@ export function OverviewPage() {
           {recent.map((event) => (
             <div
               key={event.id}
-              className="flex flex-wrap items-center gap-3 px-5 py-3 transition hover:bg-white/[0.02]"
+              className="flex flex-wrap items-center gap-2.5 px-4 py-2 transition hover:bg-white/[0.02]"
             >
               <span
                 className={cn(

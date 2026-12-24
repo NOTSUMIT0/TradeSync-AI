@@ -1,0 +1,14 @@
+INTERNAL TRADE RECORD
+TradeSync AI - Equity Book
+
+Trade Reference: TRD-MOCK-001
+Instrument: Apple Inc. (AAPL) ISIN US0378331005
+Counterparty: Goldman Sachs International
+Quantity: 1000
+Price: USD 185.50
+Currency: USD
+Trade Date: 2026-12-21
+Settlement Date: 2026-12-23
+Transaction Type: Buy
+Desk: Equities
+Trader: Maya Chen

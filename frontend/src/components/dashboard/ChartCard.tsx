@@ -62,6 +62,7 @@ interface ChartCardProps {
   className?: string;
   footer?: ReactNode;
   bodyClassName?: string;
+  compact?: boolean;
 }
 
 export function ChartCard({
@@ -72,6 +73,7 @@ export function ChartCard({
   className,
   footer,
   bodyClassName,
+  compact = false,
 }: ChartCardProps) {
   return (
     <section
@@ -80,7 +82,12 @@ export function ChartCard({
         className,
       )}
     >
-      <div className="flex flex-wrap items-start justify-between gap-2 border-b border-white/[0.06] px-4 py-3 sm:px-5">
+      <div
+        className={cn(
+          "flex flex-wrap items-start justify-between gap-2 border-b border-white/[0.06]",
+          compact ? "px-3.5 py-2.5" : "px-4 py-3 sm:px-5",
+        )}
+      >
         <div>
           <h2 className="text-[13px] font-semibold text-slate-100">{title}</h2>
           {description ? (
@@ -89,9 +96,16 @@ export function ChartCard({
         </div>
         {actions}
       </div>
-      <div className={cn("flex-1 p-4", bodyClassName)}>{children}</div>
+      <div className={cn("flex-1", compact ? "p-3.5" : "p-4", bodyClassName)}>
+        {children}
+      </div>
       {footer ? (
-        <div className="border-t border-white/[0.05] px-5 py-2.5 text-[10px] text-slate-500">
+        <div
+          className={cn(
+            "border-t border-white/[0.05] text-[10px] text-slate-500",
+            compact ? "px-3.5 py-2" : "px-5 py-2.5",
+          )}
+        >
           {footer}
         </div>
       ) : null}

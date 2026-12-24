@@ -1,0 +1,23 @@
+From: Morgan Stanley Confirmations <confirmations@morganstanley.example>
+To: ops@tradesync.example
+Subject: Trade confirmation TRD-MOCK-002
+Date: Tue, 22 Dec 2026 14:35:00 +0000
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+
+Team,
+
+Please find the confirmation details for the transaction below.
+
+Trade Reference: TRD-MOCK-002
+Instrument: Microsoft Corp. (MSFT) ISIN US5949181045
+Counterparty: Morgan Stanley & Co. International
+Quantity: 500
+Price: USD 205.75
+Currency: USD
+Trade Date: 2026-12-22
+Settlement Date: 2026-12-24
+Transaction Type: Sell
+
+Regards,
+Morgan Stanley Confirmations Desk

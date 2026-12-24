@@ -324,6 +324,10 @@ export function getDocument(documentId: string): Promise<DocumentDetail> {
   return request<DocumentDetail>(`/documents/${documentId}`);
 }
 
+export function deleteDocument(documentId: string): Promise<void> {
+  return request<void>(`/documents/${documentId}`, { method: "DELETE" });
+}
+
 // Exceptions -----------------------------------------------------------------
 
 export interface ExceptionListParams {

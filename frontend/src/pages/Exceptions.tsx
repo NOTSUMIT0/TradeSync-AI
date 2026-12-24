@@ -165,18 +165,13 @@ export function ExceptionsPage() {
         ),
       },
       {
-        id: "counterparty",
-        header: "Trade / counterparty",
-        accessorFn: (row) => exceptionCounterparty(row),
+        id: "instrument",
+        header: "Instrument",
+        accessorFn: (row) => exceptionInstrument(row),
         cell: ({ row }) => (
-          <div>
-            <p className="text-[11px] text-slate-300">
-              {exceptionCounterparty(row.original)}
-            </p>
-            <p className="mt-0.5 text-[9px] text-slate-600">
-              {exceptionInstrument(row.original)}
-            </p>
-          </div>
+          <p className="text-[11px] text-slate-300">
+            {exceptionInstrument(row.original)}
+          </p>
         ),
       },
       {
@@ -396,7 +391,7 @@ export function ExceptionsPage() {
             id="exception-search"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="ID, trade, counterparty…"
+            placeholder="ID, trade, instrument…"
             className="pl-9"
           />
         </div>

@@ -62,7 +62,7 @@ export function Tabs<T extends string>({
     <div
       role="tablist"
       className={cn(
-        "flex items-center gap-5 overflow-x-auto border-b border-white/[0.06]",
+        "flex flex-wrap items-center gap-x-5 gap-y-1 border-b border-white/[0.06]",
         className,
       )}
     >

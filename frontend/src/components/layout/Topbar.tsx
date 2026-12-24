@@ -9,7 +9,7 @@ import {
   Settings2,
 } from "lucide-react";
 import type { AppState } from "@/types";
-import { cn, initials } from "@/lib/utils";
+import { initials } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Dropdown } from "@/components/ui/dropdown";
 import { Dialog } from "@/components/ui/dialog";
@@ -56,12 +56,6 @@ export function Topbar({
   const unread = state.notifications.filter((item) => !item.read).length;
   const [mobileSearch, setMobileSearch] = useState(false);
 
-  const engineState = state.error
-    ? { label: "Matching engine offline", dot: "bg-critical-400", text: "text-critical-300" }
-    : state.loading
-      ? { label: "Syncing matching engine", dot: "bg-caution-400", text: "text-slate-400" }
-      : { label: "Matching engine live", dot: "bg-positive-400", text: "text-slate-400" };
-
   return (
     <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center gap-3 border-b border-white/[0.07] bg-ink-950 px-4 sm:px-6">
       <Button
@@ -93,21 +87,6 @@ export function Topbar({
           <Search className="h-4 w-4" />
         </Button>
 
-        {/* Single global matching-engine status indicator. */}
-        <div
-          className="hidden items-center gap-2 rounded-md border border-white/[0.08] bg-white/[0.025] px-2.5 py-1 md:flex"
-          role="status"
-          aria-live="polite"
-        >
-          <span className={cn("h-1.5 w-1.5 rounded-full", engineState.dot)} />
-          <span className={cn("text-[10px] font-medium", engineState.text)}>
-            {engineState.label}
-          </span>
-          <span className="border-l border-white/[0.1] pl-2 font-mono text-[9px] text-slate-600">
-            {state.documents.length} docs
-          </span>
-        </div>
-
         <Dropdown
           trigger={({ toggle }) => (
             <button
@@ -123,7 +102,7 @@ export function Topbar({
               ) : null}
             </button>
           )}
-          panelClassName="w-[360px]"
+          panelClassName="w-[380px] max-w-[calc(100vw-1.5rem)] p-0"
         >
           <NotificationList
             state={state}

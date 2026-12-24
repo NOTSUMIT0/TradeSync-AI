@@ -1,5 +1,4 @@
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
-import { motion } from "framer-motion";
 import {
   Activity,
   BookOpenCheck,
@@ -13,7 +12,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import type { AppState } from "@/types";
-import { cn, initials } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 
 interface NavItem {
@@ -94,16 +93,19 @@ function BrandMark({ compact = false }: { compact?: boolean }) {
           <circle cx="18.5" cy="7.5" r="1.8" fill="currentColor" />
         </svg>
       </div>
-      {!compact ? (
-        <div className="min-w-0 text-left">
-          <p className="truncate text-[15px] font-semibold tracking-tight text-white">
-            TradeSync <span className="text-slate-400">AI</span>
-          </p>
-          <p className="truncate text-[9px] font-medium uppercase tracking-[0.18em] text-slate-500">
-            Post-trade operations
-          </p>
-        </div>
-      ) : null}
+      <div
+        className={cn(
+          "min-w-0 whitespace-nowrap text-left transition-all duration-200",
+          compact ? "w-0 opacity-0" : "w-auto opacity-100",
+        )}
+      >
+        <p className="truncate text-[15px] font-semibold tracking-tight text-white">
+          TradeSync <span className="text-slate-400">AI</span>
+        </p>
+        <p className="truncate text-[9px] font-medium uppercase tracking-[0.18em] text-slate-500">
+          Post-trade operations
+        </p>
+      </div>
     </div>
   );
 }
@@ -133,46 +135,40 @@ export function Sidebar({
 
   return (
     <>
-      {mobileOpen ? (
-        <div
-          className="fixed inset-0 z-40 bg-black/60 lg:hidden"
-          onClick={onMobileClose}
-          aria-hidden
-        />
-      ) : null}
-      <motion.aside
-        animate={{ width: compact ? 72 : 248 }}
-        transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+      <div
         className={cn(
-          "fixed inset-y-0 left-0 z-50 flex flex-col border-r border-white/[0.07] bg-ink-950",
-          "max-lg:z-50 max-lg:transition-transform max-lg:duration-300",
+          "fixed inset-0 z-40 bg-black/60 transition-opacity duration-200 lg:hidden",
+          mobileOpen
+            ? "pointer-events-auto opacity-100"
+            : "pointer-events-none opacity-0",
+        )}
+        onClick={onMobileClose}
+        aria-hidden
+      />
+      <aside
+        className={cn(
+          "fixed inset-y-0 left-0 z-50 flex w-[248px] flex-col overflow-hidden border-r border-white/[0.07] bg-ink-950 will-change-transform",
+          "transition-[width,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]",
+          compact ? "lg:w-[72px]" : "lg:w-[248px]",
           mobileOpen ? "max-lg:translate-x-0" : "max-lg:-translate-x-full",
         )}
         aria-label="Primary navigation"
       >
-        <div
-          className={cn(
-            "flex h-16 shrink-0 items-center border-b border-white/[0.07]",
-            compact ? "justify-center px-2" : "justify-between px-3",
-          )}
-        >
+        <div className="flex h-16 shrink-0 items-center justify-between border-b border-white/[0.07] px-3">
           <button
             type="button"
             onClick={handleBrandClick}
-            className={cn(
-              "group flex items-center rounded-lg py-1.5 outline-none transition hover:bg-white/[0.04] focus-visible:ring-2 focus-visible:ring-white/25",
-              compact ? "justify-center px-1.5" : "min-w-0 flex-1 px-1.5",
-            )}
+            className="group flex min-w-0 flex-1 items-center rounded-lg px-2 py-1.5 outline-none transition hover:bg-white/[0.04] focus-visible:ring-2 focus-visible:ring-white/25"
             aria-label={compact ? "Expand sidebar" : "Collapse navigation"}
             aria-expanded={!compact}
-            title={compact ? "Expand sidebar" : "Collapse sidebar"}
+            title={compact ? "Expand sidebar" : "Collapse navigation"}
           >
             <BrandMark compact={compact} />
           </button>
           <Button
             variant="ghost"
             size="icon"
-            className="h-7 w-7 text-slate-500 lg:hidden"
+            className="h-7 w-7 shrink-0 text-slate-500 lg:hidden"
             onClick={onMobileClose}
             aria-label="Close navigation"
           >
@@ -180,16 +176,18 @@ export function Sidebar({
           </Button>
         </div>
 
-        <nav className="scrollbar-thin flex-1 overflow-y-auto px-2 py-3">
+        <nav className="scrollbar-thin flex-1 overflow-x-hidden overflow-y-auto px-2 py-3">
           {NAV_GROUPS.map((group) => (
             <div key={group.label} className="mb-5 last:mb-0">
-              {!compact ? (
-                <p className="mb-1.5 px-2.5 text-[9px] font-semibold uppercase tracking-[0.16em] text-slate-600">
-                  {group.label}
-                </p>
-              ) : (
-                <div className="mx-auto mb-2 h-px w-6 bg-white/[0.08]" />
-              )}
+              <div className="mb-1.5 flex h-4 items-center px-2.5">
+                {!compact ? (
+                  <p className="truncate text-[9px] font-semibold uppercase tracking-[0.16em] text-slate-600">
+                    {group.label}
+                  </p>
+                ) : (
+                  <div className="mx-auto h-px w-6 bg-white/[0.08]" />
+                )}
+              </div>
               <div className="space-y-0.5">
                 {group.items.map((item) => {
                   const active = item.end
@@ -206,8 +204,7 @@ export function Sidebar({
                       title={compact ? item.label : undefined}
                       aria-label={item.label}
                       className={cn(
-                        "group relative flex items-center gap-3 rounded-lg text-[13px] font-medium transition-colors",
-                        compact ? "h-10 justify-center" : "h-9 px-2.5",
+                        "group relative flex h-9 items-center gap-3 overflow-hidden rounded-lg px-5 text-[13px] font-medium transition-colors",
                         active
                           ? "bg-white/[0.08] text-white"
                           : "text-slate-400 hover:bg-white/[0.04] hover:text-slate-100",
@@ -224,17 +221,20 @@ export function Sidebar({
                             : "text-slate-500 group-hover:text-slate-300",
                         )}
                       />
-                      {!compact ? (
-                        <>
-                          <span className="flex-1 truncate">{item.label}</span>
-                          {badgeCount ? (
-                            <span className="rounded bg-critical-500/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-critical-400">
-                              {badgeCount}
-                            </span>
-                          ) : null}
-                        </>
-                      ) : badgeCount ? (
-                        <span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-critical-400" />
+                      <span
+                        className={cn(
+                          "flex-1 truncate whitespace-nowrap transition-opacity duration-150",
+                          compact ? "opacity-0" : "opacity-100",
+                        )}
+                      >
+                        {item.label}
+                      </span>
+                      {!compact && badgeCount ? (
+                        <span className="shrink-0 rounded bg-critical-500/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-critical-400">
+                          {badgeCount}
+                        </span>
+                      ) : compact && badgeCount ? (
+                        <span className="absolute right-2.5 top-2 h-1.5 w-1.5 rounded-full bg-critical-400" />
                       ) : null}
                     </NavLink>
                   );
@@ -243,34 +243,7 @@ export function Sidebar({
             </div>
           ))}
         </nav>
-
-        <div className="shrink-0 border-t border-white/[0.07] p-2.5">
-          {!compact ? (
-            <div className="flex items-center gap-2.5 rounded-lg px-2 py-1.5">
-              <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-white/10 bg-white/[0.06] text-[10px] font-semibold text-slate-200">
-                {initials(state.settings.profile.name)}
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-[12px] font-medium text-slate-200">
-                  {state.settings.profile.name}
-                </p>
-                <p className="truncate text-[10px] capitalize text-slate-500">
-                  {state.settings.profile.role.replace("_", " ")}
-                </p>
-              </div>
-            </div>
-          ) : (
-            <div
-              className="flex justify-center py-1"
-              title={state.settings.profile.name}
-            >
-              <div className="flex h-7 w-7 items-center justify-center rounded-md border border-white/10 bg-white/[0.06] text-[10px] font-semibold text-slate-200">
-                {initials(state.settings.profile.name)}
-              </div>
-            </div>
-          )}
-        </div>
-      </motion.aside>
+      </aside>
     </>
   );
 }

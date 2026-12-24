@@ -61,6 +61,43 @@ frontend, backend, document processing, matching, and data layers.
 Detailed architecture and technical documentation will be maintained
 throughout development.
 
+## Backend Commands
+
+Run all backend commands from the `backend` directory (`cd backend`):
+
+- **Install dependencies (including dev tools):**
+  ```powershell
+  uv sync
+  ```
+- **Create local environment configuration (optional; defaults to SQLite):**
+  ```powershell
+  Copy-Item .env.example .env
+  ```
+- **Apply database migrations:**
+  ```powershell
+  uv run alembic upgrade head
+  ```
+- **Start the FastAPI development server:**
+  ```powershell
+  uv run uvicorn app.main:app --reload
+  ```
+- **Start the server bound to all network interfaces:**
+  ```powershell
+  uv run uvicorn app.main:app --host 0.0.0.0 --port 8000
+  ```
+- **Verify the API health endpoint (once running):**
+  - `http://127.0.0.1:8000/api/v1/health`
+  - Interactive API docs: `http://127.0.0.1:8000/docs`
+- **Run tests:**
+  ```powershell
+  uv run pytest
+  ```
+- **Run linting and formatting checks:**
+  ```powershell
+  uv run ruff check .
+  uv run ruff format --check .
+  ```
+
 ## Development Roadmap
 
 - [ ] Phase 0 - Project foundation and development environment

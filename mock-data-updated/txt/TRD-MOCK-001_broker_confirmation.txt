@@ -1,0 +1,15 @@
+BROKER CONFIRMATION
+Meridian Global Markets Ltd
+30 Fenchurch Street, London EC3M 5AD
+
+Trade Reference: TRD-MOCK-001
+Instrument: Apple Inc. (AAPL) ISIN US0378331005
+Counterparty: Goldman Sachs International
+Quantity: 1000
+Price: USD 185.50
+Currency: USD
+Trade Date: 2026-12-21
+Settlement Date: 2026-12-23
+Transaction Type: Buy
+
+This confirmation is issued for post-trade validation purposes.

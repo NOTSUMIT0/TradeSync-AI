@@ -29,6 +29,7 @@ import {
   assignException as apiAssignException,
   createConfirmation as apiCreateConfirmation,
   createTrade as apiCreateTrade,
+  deleteDocument as apiDeleteDocument,
   deleteTrade as apiDeleteTrade,
   generateConfirmation as apiGenerateConfirmation,
   getAnalytics,
@@ -120,6 +121,7 @@ interface AppActions {
       exception_ids: string[];
     }>;
   createTrade: (payload: TradeCreate) => Promise<TradeRead>;
+  deleteDocument: (documentId: string) => Promise<void>;
   deleteTrade: (
     tradeId: string,
     confirmReference: string,
@@ -536,6 +538,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [refresh],
   );
 
+  const deleteDocument = useCallback(
+    async (documentId: string) => {
+      await apiDeleteDocument(documentId);
+      await refresh();
+    },
+    [refresh],
+  );
+
   const deleteTrade = useCallback(
     async (tradeId: string, confirmReference: string, reason?: string) => {
       await apiDeleteTrade(tradeId, confirmReference, reason);
@@ -680,6 +690,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       uploadAndProcessDocument,
       processDocument,
       createTrade,
+      deleteDocument,
       deleteTrade,
       manualMatch,
       assignException,
@@ -701,6 +712,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       uploadAndProcessDocument,
       processDocument,
       createTrade,
+      deleteDocument,
       deleteTrade,
       manualMatch,
       assignException,

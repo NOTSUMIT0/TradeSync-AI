@@ -52,7 +52,11 @@ export function Dropdown({
             align === "right" ? "right-0" : "left-0",
             panelClassName,
           )}
-          onClick={() => setOpen(false)}
+          onClick={(event) => {
+            if ((event.target as HTMLElement).closest("a, button")) {
+              setOpen(false);
+            }
+          }}
         >
           {children}
         </div>
