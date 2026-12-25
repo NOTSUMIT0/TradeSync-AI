@@ -21,13 +21,13 @@ export function PageHeader({
   return (
     <div
       className={cn(
-        "mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between",
+        "mb-5 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between",
         className,
       )}
     >
       <div className="min-w-0">
         {eyebrow ? (
-          <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-accent-400/80">
+          <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500">
             {eyebrow}
           </p>
         ) : null}

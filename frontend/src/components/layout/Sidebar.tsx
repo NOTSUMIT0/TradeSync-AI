@@ -1,24 +1,19 @@
-import { NavLink, useLocation } from "react-router-dom";
-import { motion } from "framer-motion";
+import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import {
   Activity,
   BookOpenCheck,
-  ChevronsLeft,
-  ChevronsRight,
   FileSearch,
   GitCompareArrows,
   LayoutDashboard,
   Scale,
   Settings2,
   ShieldAlert,
-  Sparkles,
+  ShieldCheck,
   X,
   type LucideIcon,
 } from "lucide-react";
 import type { AppState } from "@/types";
-import { cn, initials } from "@/lib/utils";
-import { getKpis } from "@/lib/selectors";
-import { Badge } from "@/components/ui/badge";
+import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 
 interface NavItem {
@@ -26,6 +21,7 @@ interface NavItem {
   label: string;
   icon: LucideIcon;
   end?: boolean;
+  adminOnly?: boolean;
   badge?: (state: AppState) => number | null;
 }
 
@@ -72,7 +68,15 @@ const NAV_GROUPS: NavGroup[] = [
   },
   {
     label: "System",
-    items: [{ to: "/settings", label: "Settings", icon: Settings2 }],
+    items: [
+      {
+        to: "/admin",
+        label: "Admin",
+        icon: ShieldCheck,
+        adminOnly: true,
+      },
+      { to: "/settings", label: "Settings", icon: Settings2 },
+    ],
   },
 ];
 
@@ -87,28 +91,31 @@ interface SidebarProps {
 function BrandMark({ compact = false }: { compact?: boolean }) {
   return (
     <div className="flex items-center gap-2.5 overflow-hidden">
-      <div className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-accent-400 to-accent-600 shadow-[0_4px_16px_-4px_rgba(8,145,178,0.8)]">
+      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/15 bg-white text-ink-975 transition group-hover:bg-slate-200">
         <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden>
           <path
             d="M5 7.5h11.5M9 12h10M5.5 16.5h9"
             fill="none"
-            stroke="#04141c"
+            stroke="currentColor"
             strokeWidth="2.2"
             strokeLinecap="round"
           />
-          <circle cx="18.5" cy="7.5" r="1.8" fill="#04141c" />
+          <circle cx="18.5" cy="7.5" r="1.8" fill="currentColor" />
         </svg>
       </div>
-      {!compact ? (
-        <div className="min-w-0">
-          <p className="truncate text-[15px] font-semibold tracking-tight text-white">
-            TradeSync <span className="text-accent-400">AI</span>
-          </p>
-          <p className="truncate text-[9px] font-medium uppercase tracking-[0.18em] text-slate-500">
-            Post-trade intelligence
-          </p>
-        </div>
-      ) : null}
+      <div
+        className={cn(
+          "min-w-0 whitespace-nowrap text-left transition-all duration-200",
+          compact ? "w-0 opacity-0" : "w-auto opacity-100",
+        )}
+      >
+        <p className="truncate text-[15px] font-semibold tracking-tight text-white">
+          TradeSync <span className="text-slate-400">AI</span>
+        </p>
+        <p className="truncate text-[9px] font-medium uppercase tracking-[0.18em] text-slate-500">
+          Post-trade operations
+        </p>
+      </div>
     </div>
   );
 }
@@ -121,51 +128,57 @@ export function Sidebar({
   onMobileClose,
 }: SidebarProps) {
   const location = useLocation();
-  const kpis = getKpis(state);
+  const navigate = useNavigate();
+  const compact = collapsed && !mobileOpen;
+
+  const handleBrandClick = () => {
+    const isDesktop =
+      typeof window !== "undefined" &&
+      window.matchMedia("(min-width: 1024px)").matches;
+    if (isDesktop) {
+      onToggleCollapsed();
+    } else {
+      onMobileClose();
+      navigate("/");
+    }
+  };
 
   return (
     <>
-      {mobileOpen ? (
-        <div
-          className="fixed inset-0 z-40 bg-ink-975/70 backdrop-blur-sm lg:hidden"
-          onClick={onMobileClose}
-          aria-hidden
-        />
-      ) : null}
-      <motion.aside
-        animate={{ width: collapsed ? 76 : 248 }}
-        transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+      <div
         className={cn(
-          "fixed inset-y-0 left-0 z-50 flex flex-col border-r border-white/[0.06] bg-ink-975/95 backdrop-blur-xl",
-          "max-lg:z-50 max-lg:w-[264px] max-lg:transition-transform max-lg:duration-300",
+          "fixed inset-0 z-40 bg-black/60 transition-opacity duration-200 lg:hidden",
+          mobileOpen
+            ? "pointer-events-auto opacity-100"
+            : "pointer-events-none opacity-0",
+        )}
+        onClick={onMobileClose}
+        aria-hidden
+      />
+      <aside
+        className={cn(
+          "fixed inset-y-0 left-0 z-50 flex w-[248px] flex-col overflow-hidden border-r border-white/[0.07] bg-ink-950 will-change-transform",
+          "transition-[width,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]",
+          compact ? "lg:w-[72px]" : "lg:w-[248px]",
           mobileOpen ? "max-lg:translate-x-0" : "max-lg:-translate-x-full",
         )}
         aria-label="Primary navigation"
       >
-        <div
-          className={cn(
-            "flex h-16 shrink-0 items-center border-b border-white/[0.06]",
-            collapsed ? "justify-center px-3" : "justify-between px-4",
-          )}
-        >
-          <NavLink to="/" onClick={onMobileClose} aria-label="TradeSync AI home">
-            <BrandMark compact={collapsed} />
-          </NavLink>
-          {!collapsed ? (
-            <Button
-              variant="ghost"
-              size="icon"
-              className="hidden h-7 w-7 text-slate-500 lg:inline-flex"
-              onClick={onToggleCollapsed}
-              aria-label="Collapse sidebar"
-            >
-              <ChevronsLeft className="h-4 w-4" />
-            </Button>
-          ) : null}
+        <div className="flex h-16 shrink-0 items-center justify-between border-b border-white/[0.07] px-3">
+          <button
+            type="button"
+            onClick={handleBrandClick}
+            className="group flex min-w-0 flex-1 items-center rounded-lg px-2 py-1.5 outline-none transition hover:bg-white/[0.04] focus-visible:ring-2 focus-visible:ring-white/25"
+            aria-label={compact ? "Expand sidebar" : "Collapse navigation"}
+            aria-expanded={!compact}
+            title={compact ? "Expand sidebar" : "Collapse navigation"}
+          >
+            <BrandMark compact={compact} />
+          </button>
           <Button
             variant="ghost"
             size="icon"
-            className="h-7 w-7 text-slate-500 lg:hidden"
+            className="h-7 w-7 shrink-0 text-slate-500 lg:hidden"
             onClick={onMobileClose}
             aria-label="Close navigation"
           >
@@ -173,23 +186,29 @@ export function Sidebar({
           </Button>
         </div>
 
-        <nav className="scrollbar-thin flex-1 overflow-y-auto px-2.5 py-4">
+        <nav className="scrollbar-thin flex-1 overflow-x-hidden overflow-y-auto px-2 py-3">
           {NAV_GROUPS.map((group) => (
             <div key={group.label} className="mb-5 last:mb-0">
-              {!collapsed ? (
-                <p className="mb-1.5 px-2.5 text-[9px] font-semibold uppercase tracking-[0.16em] text-slate-600">
-                  {group.label}
-                </p>
-              ) : (
-                <div className="mx-auto mb-2 h-px w-6 bg-white/[0.06]" />
-              )}
+              <div className="mb-1.5 flex h-4 items-center px-2.5">
+                {!compact ? (
+                  <p className="truncate text-[9px] font-semibold uppercase tracking-[0.16em] text-slate-600">
+                    {group.label}
+                  </p>
+                ) : (
+                  <div className="mx-auto h-px w-6 bg-white/[0.08]" />
+                )}
+              </div>
               <div className="space-y-0.5">
-                {group.items.map((item) => {
-                  const active =
-                    item.end
-                      ? location.pathname === item.to
-                      : location.pathname === item.to ||
-                        location.pathname.startsWith(`${item.to}/`);
+                {group.items
+                  .filter(
+                    (item) =>
+                      !item.adminOnly || state.currentUser?.role === "admin",
+                  )
+                  .map((item) => {
+                  const active = item.end
+                    ? location.pathname === item.to
+                    : location.pathname === item.to ||
+                      location.pathname.startsWith(`${item.to}/`);
                   const badgeCount = item.badge ? item.badge(state) : null;
                   return (
                     <NavLink
@@ -197,37 +216,40 @@ export function Sidebar({
                       to={item.to}
                       end={item.end}
                       onClick={onMobileClose}
-                      title={collapsed ? item.label : undefined}
+                      title={compact ? item.label : undefined}
+                      aria-label={item.label}
                       className={cn(
-                        "group relative flex items-center gap-3 rounded-lg text-[13px] font-medium transition-colors",
-                        collapsed ? "h-10 justify-center" : "h-9 px-2.5",
+                        "group relative flex h-9 items-center gap-3 overflow-hidden rounded-lg px-5 text-[13px] font-medium transition-colors",
                         active
-                          ? "bg-gradient-to-r from-accent-500/[0.12] to-transparent text-white"
-                          : "text-slate-400 hover:bg-white/[0.035] hover:text-slate-100",
+                          ? "bg-white/[0.08] text-white"
+                          : "text-slate-400 hover:bg-white/[0.04] hover:text-slate-100",
                       )}
                     >
                       {active ? (
-                        <span className="absolute inset-y-1.5 left-0 w-[2px] rounded-full bg-accent-400 shadow-[0_0_10px_rgba(34,211,238,0.6)]" />
+                        <span className="absolute inset-y-1.5 left-0 w-[2px] rounded-full bg-slate-200" />
                       ) : null}
                       <item.icon
                         className={cn(
                           "h-4 w-4 shrink-0 transition",
                           active
-                            ? "text-accent-300"
+                            ? "text-white"
                             : "text-slate-500 group-hover:text-slate-300",
                         )}
                       />
-                      {!collapsed ? (
-                        <>
-                          <span className="flex-1 truncate">{item.label}</span>
-                          {badgeCount ? (
-                            <span className="rounded bg-critical-500/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-critical-400">
-                              {badgeCount}
-                            </span>
-                          ) : null}
-                        </>
-                      ) : badgeCount ? (
-                        <span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-critical-400" />
+                      <span
+                        className={cn(
+                          "flex-1 truncate whitespace-nowrap transition-opacity duration-150",
+                          compact ? "opacity-0" : "opacity-100",
+                        )}
+                      >
+                        {item.label}
+                      </span>
+                      {!compact && badgeCount ? (
+                        <span className="shrink-0 rounded bg-critical-500/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-critical-400">
+                          {badgeCount}
+                        </span>
+                      ) : compact && badgeCount ? (
+                        <span className="absolute right-2.5 top-2 h-1.5 w-1.5 rounded-full bg-critical-400" />
                       ) : null}
                     </NavLink>
                   );
@@ -235,70 +257,8 @@ export function Sidebar({
               </div>
             </div>
           ))}
-
-          {!collapsed ? (
-            <div className="mt-2 rounded-lg border border-accent-500/15 bg-gradient-to-br from-accent-500/[0.07] to-transparent p-3">
-              <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-accent-300">
-                <Sparkles className="h-3 w-3" /> AI matching online
-              </div>
-              <p className="mt-1.5 text-[11px] leading-relaxed text-slate-500">
-                {kpis.matchRate.toFixed(1)}% auto-match rate across{" "}
-                {kpis.totalProcessed} processed trades.
-              </p>
-            </div>
-          ) : null}
         </nav>
-
-        <div className="shrink-0 border-t border-white/[0.06] p-2.5">
-          {!collapsed ? (
-            <div className="mb-2 flex items-center justify-between rounded-md border border-white/[0.06] bg-white/[0.02] px-2.5 py-1.5">
-              <span className="flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-wider text-slate-500">
-                <span className="h-1.5 w-1.5 animate-pulse-soft rounded-full bg-positive-400" />
-                Environment
-              </span>
-              <Badge variant="accent" className="px-1.5 py-0 text-[9px] uppercase tracking-wide">
-                API session
-              </Badge>
-            </div>
-          ) : null}
-          <NavLink
-            to="/settings"
-            onClick={onMobileClose}
-            className={cn(
-              "flex items-center gap-2.5 rounded-lg border border-white/[0.06] bg-white/[0.025] transition hover:bg-white/[0.05]",
-              collapsed ? "justify-center p-2" : "p-2",
-            )}
-          >
-            <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-gradient-to-br from-slate-600 to-slate-800 text-[10px] font-semibold text-white ring-1 ring-white/10">
-              {initials(state.settings.profile.name)}
-            </div>
-            {!collapsed ? (
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-[12px] font-medium text-slate-200">
-                  {state.settings.profile.name}
-                </p>
-                <p className="truncate text-[10px] text-slate-500">
-                  {state.settings.profile.role}
-                </p>
-              </div>
-            ) : null}
-            {!collapsed ? (
-              <ChevronsRight className="h-3.5 w-3.5 rotate-180 text-slate-600" />
-            ) : null}
-          </NavLink>
-          {collapsed ? (
-            <Button
-              variant="ghost"
-              size="icon"
-              className="mt-1.5 h-8 w-8 text-slate-500"
-              onClick={onToggleCollapsed}
-              aria-label="Expand sidebar"
-            >
-              <ChevronsRight className="h-4 w-4" />
-            </Button>
-          ) : null}
-        </div>
-      </motion.aside>
+      </aside>
     </>
   );
 }

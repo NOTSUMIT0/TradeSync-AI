@@ -41,14 +41,7 @@ export function AppLayout() {
   const animations = state.settings.application.animations;
 
   return (
-    <div className="relative min-h-screen bg-ink-975 text-slate-200">
-      <div className="pointer-events-none fixed inset-0 z-0">
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_70%_50%_at_50%_-10%,rgba(14,116,144,0.14),transparent_70%)]" />
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_45%_40%_at_100%_0%,rgba(56,189,248,0.055),transparent_65%)]" />
-        <div className="absolute inset-0 opacity-[0.35] [background-image:linear-gradient(rgba(148,163,184,0.035)_1px,transparent_1px),linear-gradient(90deg,rgba(148,163,184,0.035)_1px,transparent_1px)] [background-size:56px_56px]" />
-        <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-accent-500/20 to-transparent" />
-      </div>
-
+    <div className="min-h-screen bg-ink-975 text-slate-200">
       <Sidebar
         state={state}
         collapsed={collapsed}
@@ -59,8 +52,8 @@ export function AppLayout() {
 
       <div
         className={cn(
-          "relative z-10 flex min-h-screen flex-col transition-[padding] duration-200",
-          collapsed ? "lg:pl-[76px]" : "lg:pl-[248px]",
+          "flex min-h-screen flex-col transition-[padding] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]",
+          collapsed ? "lg:pl-[72px]" : "lg:pl-[248px]",
         )}
       >
         <Topbar
@@ -71,11 +64,9 @@ export function AppLayout() {
           onLogout={actions.logout}
         />
         {state.error ? (
-          <div className="mx-auto flex w-full max-w-[1600px] flex-wrap items-center gap-3 border-b border-critical-500/20 bg-critical-500/[0.07] px-4 py-2.5 text-[11px] text-critical-200 sm:px-6 lg:px-8">
+          <div className="flex w-full flex-wrap items-center gap-3 border-b border-critical-500/25 bg-critical-500/[0.08] px-4 py-2.5 text-[11px] text-critical-300 sm:px-6 lg:px-8">
             <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
-            <span className="min-w-0 flex-1">
-              API error: {state.error}
-            </span>
+            <span className="min-w-0 flex-1">API error: {state.error}</span>
             <button
               type="button"
               onClick={() => void actions.refresh().catch(() => undefined)}
@@ -94,7 +85,7 @@ export function AppLayout() {
           </div>
         ) : null}
         {state.loading ? (
-          <div className="mx-auto flex w-full max-w-[1600px] items-center gap-2 border-b border-accent-500/10 bg-accent-500/[0.04] px-4 py-2 text-[10px] text-accent-200 sm:px-6 lg:px-8">
+          <div className="flex w-full items-center gap-2 border-b border-white/[0.07] bg-white/[0.02] px-4 py-2 text-[10px] text-slate-400 sm:px-6 lg:px-8">
             <Loader2 className="h-3 w-3 animate-spin" /> Syncing workspace with API…
           </div>
         ) : null}
@@ -102,24 +93,21 @@ export function AppLayout() {
           <AnimatePresence mode="wait" initial={false}>
             <motion.div
               key={location.pathname}
-              initial={animations ? { opacity: 0, y: 8 } : false}
+              initial={animations ? { opacity: 0, y: 6 } : false}
               animate={{ opacity: 1, y: 0 }}
               exit={animations ? { opacity: 0, y: -4 } : undefined}
-              transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-              className="mx-auto w-full max-w-[1600px] px-4 py-6 sm:px-6 lg:px-8"
+              transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+              className="mx-auto w-full max-w-[1600px] px-4 py-5 sm:px-6 lg:px-8"
             >
               <Outlet />
             </motion.div>
           </AnimatePresence>
         </main>
-        <footer className="mx-auto flex w-full max-w-[1600px] flex-wrap items-center justify-between gap-2 border-t border-white/[0.04] px-4 py-4 text-[10px] text-slate-600 sm:px-6 lg:px-8">
-          <span>
-            TradeSync AI · Post-trade operations workspace
-          </span>
-          <span className="flex items-center gap-2">
-            <span className="h-1 w-1 rounded-full bg-positive-400" />
-            API session · server-backed workspace
-          </span>
+        <footer className="flex min-h-16 shrink-0 items-center border-t border-white/[0.07] bg-ink-950">
+          <div className="mx-auto flex w-full max-w-[1600px] flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-2 text-[10px] text-slate-500 sm:px-6 lg:px-8">
+            <span>TradeSync AI · Post-trade operations workspace</span>
+            <span>Critical actions are recorded in the server audit trail</span>
+          </div>
         </footer>
       </div>
     </div>

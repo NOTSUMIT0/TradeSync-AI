@@ -17,6 +17,7 @@ import type {
   TokenResponse,
   TradeCreate,
   TradeRead,
+  UserApprovalStatus,
   UserRead,
   UserRole,
 } from "@/types";
@@ -202,6 +203,30 @@ export function listUsers(role?: UserRole): Promise<UserRead[]> {
   return request<UserRead[]>(`/auth/users${queryString({ role })}`);
 }
 
+export function listAdminUsers(params: {
+  role?: UserRole;
+  approval_status?: UserApprovalStatus;
+  q?: string;
+} = {}): Promise<UserRead[]> {
+  return request<UserRead[]>(`/auth/admin/users${queryString({ ...params })}`);
+}
+
+export function approveUser(userId: string): Promise<UserRead> {
+  return request<UserRead>(`/auth/admin/users/${userId}/approve`, {
+    method: "POST",
+  });
+}
+
+export function rejectUser(
+  userId: string,
+  reason?: string,
+): Promise<UserRead> {
+  return request<UserRead>(`/auth/admin/users/${userId}/reject`, {
+    method: "POST",
+    body: { reason: reason || null },
+  });
+}
+
 export function getPublicSettings(): Promise<PublicSettingsRead> {
   return request<PublicSettingsRead>("/settings");
 }
@@ -251,6 +276,20 @@ export function matchTrade(payload: {
   });
 }
 
+export function deleteTrade(
+  tradeId: string,
+  confirmReference: string,
+  reason?: string,
+): Promise<void> {
+  return request<void>(
+    `/trades/${tradeId}${queryString({
+      confirm_reference: confirmReference,
+      reason,
+    })}`,
+    { method: "DELETE" },
+  );
+}
+
 // Documents ------------------------------------------------------------------
 
 export function uploadDocument(
@@ -266,12 +305,24 @@ export function uploadDocument(
   });
 }
 
+export interface ProcessDocumentOptions {
+  internal_trade_id?: string | null;
+  skip_matching?: boolean;
+}
+
 export function processDocument(
   documentId: string,
+  options: ProcessDocumentOptions = {},
 ): Promise<ProcessDocumentResponse> {
+  const body: Record<string, unknown> = {};
+  if (options.internal_trade_id) body.internal_trade_id = options.internal_trade_id;
+  if (options.skip_matching) body.skip_matching = true;
   return request<ProcessDocumentResponse>(
     `/documents/${documentId}/process`,
-    { method: "POST" },
+    {
+      method: "POST",
+      body: Object.keys(body).length > 0 ? body : undefined,
+    },
   );
 }
 
@@ -296,6 +347,10 @@ export function listAllDocuments(): Promise<DocumentRead[]> {
 
 export function getDocument(documentId: string): Promise<DocumentDetail> {
   return request<DocumentDetail>(`/documents/${documentId}`);
+}
+
+export function deleteDocument(documentId: string): Promise<void> {
+  return request<void>(`/documents/${documentId}`, { method: "DELETE" });
 }
 
 // Exceptions -----------------------------------------------------------------

@@ -13,6 +13,7 @@ import { ExceptionDetailPage } from "@/pages/ExceptionDetail";
 import { ConfirmationsPage } from "@/pages/Confirmations";
 import { AnalyticsPage } from "@/pages/Analytics";
 import { AuditLogsPage } from "@/pages/AuditLogs";
+import { AdminPage } from "@/pages/Admin";
 import { SettingsPage } from "@/pages/Settings";
 import { AuthPage } from "@/pages/Auth";
 import { NotFoundPage } from "@/pages/NotFound";
@@ -34,7 +35,7 @@ function AppGate() {
     return (
       <div className="flex min-h-screen items-center justify-center bg-ink-975 text-slate-300">
         <div className="text-center">
-          <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl border border-accent-500/20 bg-accent-500/[0.06] text-accent-300">
+          <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-lg border border-white/[0.1] bg-white/[0.04] text-slate-300">
             <Loader2 className="h-5 w-5 animate-spin" />
           </div>
           <p className="mt-3 text-xs font-medium text-slate-300">
@@ -66,6 +67,7 @@ function AppGate() {
           <Route path="confirmations" element={<ConfirmationsPage />} />
           <Route path="analytics" element={<AnalyticsPage />} />
           <Route path="audit" element={<AuditLogsPage />} />
+          <Route path="admin" element={<AdminPage />} />
           <Route path="settings" element={<SettingsPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>

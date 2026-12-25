@@ -31,6 +31,18 @@ class User(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     full_name: Mapped[str] = mapped_column(String(160), nullable=False)
     role: Mapped[str] = mapped_column(String(32), nullable=False, default="analyst")
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    approval_status: Mapped[str] = mapped_column(
+        String(16),
+        nullable=False,
+        default="approved",
+        server_default="approved",
+        index=True,
+    )
+    approved_by_id: Mapped[UUID | None] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("users.id")
+    )
+    approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    rejection_reason: Mapped[str | None] = mapped_column(Text)
 
     assigned_exceptions: Mapped[list["ExceptionRecord"]] = relationship(
         back_populates="assigned_to", foreign_keys="ExceptionRecord.assigned_to_id"

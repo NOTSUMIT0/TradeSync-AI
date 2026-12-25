@@ -56,7 +56,7 @@ export function Dialog({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.15 }}
-            className="absolute inset-0 bg-ink-975/80 backdrop-blur-sm"
+            className="absolute inset-0 bg-black/70"
             onClick={onClose}
           />
           <motion.div
@@ -68,7 +68,7 @@ export function Dialog({
             exit={{ opacity: 0, y: 10, scale: 0.99 }}
             transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
             className={cn(
-              "relative z-10 flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-2xl border border-white/[0.08] bg-ink-900 shadow-popover sm:rounded-xl",
+              "relative z-10 flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-lg border border-white/[0.1] bg-ink-900 shadow-popover sm:rounded-lg",
               sizeClasses[size],
               className,
             )}

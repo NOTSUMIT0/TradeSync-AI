@@ -4,7 +4,9 @@ from app.models.enums import UserRole
 from tests.helpers import trade_payload
 
 
-def test_register_login_and_me(client: TestClient) -> None:
+def test_register_requires_admin_approval_before_login(
+    client: TestClient, create_user
+) -> None:
     register_response = client.post(
         "/api/v1/auth/register",
         json={
@@ -18,6 +20,8 @@ def test_register_login_and_me(client: TestClient) -> None:
     body = register_response.json()
     assert body["email"] == "analyst@example.com"
     assert body["role"] == "analyst"
+    assert body["approval_status"] == "pending"
+    assert body["is_active"] is False
     assert "hashed_password" not in body
 
     duplicate = client.post(
@@ -37,6 +41,48 @@ def test_register_login_and_me(client: TestClient) -> None:
     )
     assert bad_login.status_code == 401
 
+    pending_login = client.post(
+        "/api/v1/auth/login",
+        json={"email": "analyst@example.com", "password": "strong-password"},
+    )
+    assert pending_login.status_code == 403
+    assert "pending administrator approval" in pending_login.json()["detail"]
+
+    admin = create_user(UserRole.ADMIN)
+    admin_login = client.post(
+        "/api/v1/auth/login",
+        json={"email": admin["email"], "password": admin["password"]},
+    )
+    assert admin_login.status_code == 200
+    admin_headers = {"Authorization": f"Bearer {admin_login.json()['access_token']}"}
+
+    # A non-admin cannot approve accounts.
+    analyst = create_user(UserRole.ANALYST)
+    analyst_login = client.post(
+        "/api/v1/auth/login",
+        json={"email": analyst["email"], "password": analyst["password"]},
+    )
+    analyst_headers = {
+        "Authorization": f"Bearer {analyst_login.json()['access_token']}"
+    }
+    forbidden = client.post(
+        f"/api/v1/auth/admin/users/{body['id']}/approve", headers=analyst_headers
+    )
+    assert forbidden.status_code == 403
+
+    pending_list = client.get(
+        "/api/v1/auth/admin/users?approval_status=pending", headers=admin_headers
+    )
+    assert pending_list.status_code == 200
+    assert [user["email"] for user in pending_list.json()] == ["analyst@example.com"]
+
+    approved = client.post(
+        f"/api/v1/auth/admin/users/{body['id']}/approve", headers=admin_headers
+    )
+    assert approved.status_code == 200
+    assert approved.json()["approval_status"] == "approved"
+    assert approved.json()["is_active"] is True
+
     login = client.post(
         "/api/v1/auth/login",
         json={"email": "analyst@example.com", "password": "strong-password"},
@@ -47,6 +93,35 @@ def test_register_login_and_me(client: TestClient) -> None:
     me = client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {token}"})
     assert me.status_code == 200
     assert me.json()["full_name"] == "New Analyst"
+
+
+def test_admin_can_reject_pending_registration(client: TestClient, auth_user) -> None:
+    registered = client.post(
+        "/api/v1/auth/register",
+        json={
+            "email": "rejected@example.com",
+            "password": "strong-password",
+            "full_name": "Rejected User",
+            "role": "viewer",
+        },
+    )
+    assert registered.status_code == 201
+    admin = auth_user(UserRole.ADMIN)
+    rejected = client.post(
+        f"/api/v1/auth/admin/users/{registered.json()['id']}/reject",
+        json={"reason": "Unverified request"},
+        headers=admin["headers"],
+    )
+    assert rejected.status_code == 200
+    assert rejected.json()["approval_status"] == "rejected"
+    assert rejected.json()["rejection_reason"] == "Unverified request"
+
+    login = client.post(
+        "/api/v1/auth/login",
+        json={"email": "rejected@example.com", "password": "strong-password"},
+    )
+    assert login.status_code == 403
+    assert "rejected" in login.json()["detail"]
 
 
 def test_self_registration_cannot_escalate_role(client: TestClient) -> None:

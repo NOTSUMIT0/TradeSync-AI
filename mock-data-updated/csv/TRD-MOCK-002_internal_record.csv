@@ -1,0 +1,2 @@
+Trade Reference,Instrument,Counterparty,Quantity,Price,Currency,Trade Date,Settlement Date,Transaction Type
+TRD-MOCK-002,Microsoft Corp. (MSFT) ISIN US5949181045,Morgan Stanley & Co. International,500,204.50,USD,2026-12-22,2026-12-24,Sell

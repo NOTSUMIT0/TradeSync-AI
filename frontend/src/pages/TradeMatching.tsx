@@ -6,11 +6,11 @@ import {
   ChevronRight,
   Clock4,
   Download,
-  FileSearch,
   FilterX,
   GitCompareArrows,
   Link2,
   Search,
+  Trash2,
   Unlink,
 } from "lucide-react";
 import type { BrokerConfirmation, InternalTrade } from "@/types";
@@ -33,9 +33,13 @@ import {
   toUsd,
 } from "@/lib/utils";
 import { PageHeader } from "@/components/common/PageHeader";
+import {
+  DeleteTradeDialog,
+  type DeleteTradeTarget,
+} from "@/components/common/DeleteTradeDialog";
 import { DataTable } from "@/components/ui/data-table";
 import { Input, Label, Select } from "@/components/ui/input";
-import { Button, buttonStyles } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { Tabs } from "@/components/ui/tabs";
 import { Dialog } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -63,6 +67,7 @@ export function TradeMatchingPage() {
   const { toast } = useToast();
   const role = state.currentUser?.role;
   const canMatch = role === "admin" || role === "ops_manager" || role === "analyst";
+  const canDeleteProcessed = role === "admin" || role === "ops_manager";
 
   const allRows = useMemo(() => getTradeRows(state), [state]);
   const unmatched = useMemo(() => getUnmatchedExtractedRecords(state), [state]);
@@ -85,6 +90,7 @@ export function TradeMatchingPage() {
   const [linkTargetId, setLinkTargetId] = useState<string | null>(null);
   const [selectedTradeId, setSelectedTradeId] = useState("");
   const [linking, setLinking] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<DeleteTradeTarget | null>(null);
 
   const linkTarget = useMemo(
     () => unmatched.find((item) => item.id === linkTargetId) ?? null,
@@ -311,15 +317,47 @@ export function TradeMatchingPage() {
         cell: ({ row }) => <MatchStatusBadge status={row.original.status} />,
       },
       {
-        id: "open",
+        id: "actions",
         header: "",
         enableSorting: false,
-        cell: () => (
-          <ChevronRight className="h-3.5 w-3.5 text-slate-600 transition group-hover:text-slate-300" />
-        ),
+        cell: ({ row }) => {
+          const processed = row.original.status !== "pending";
+          const allowed = processed ? canDeleteProcessed : canMatch;
+          if (!canMatch) {
+            return (
+              <ChevronRight className="h-3.5 w-3.5 text-slate-600 transition group-hover:text-slate-300" />
+            );
+          }
+          return (
+            <button
+              type="button"
+              onClick={(event) => {
+                event.stopPropagation();
+                setDeleteTarget({
+                  id: row.original.internalTrade.id,
+                  tradeId: row.original.internalTrade.tradeId,
+                  instrumentName: `${row.original.internalTrade.instrument.name} (${row.original.internalTrade.instrument.ticker})`,
+                  counterparty: row.original.internalTrade.counterparty,
+                  status: row.original.status,
+                  isProcessed: processed,
+                });
+              }}
+              disabled={!allowed}
+              title={
+                allowed
+                  ? "Delete this trade record"
+                  : "Processed trades can only be deleted by an operations manager or administrator"
+              }
+              aria-label={`Delete trade ${row.original.internalTrade.tradeId}`}
+              className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-transparent text-slate-600 transition hover:border-critical-500/30 hover:bg-critical-500/10 hover:text-critical-400 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </button>
+          );
+        },
       },
     ],
-    [],
+    [canDeleteProcessed, canMatch],
   );
 
   const exportCsv = () => {
@@ -399,14 +437,9 @@ export function TradeMatchingPage() {
         title="Trade matching"
         description="Compare internal trade records against broker confirmations, inspect field-level results and run manual matching for extracted records."
         actions={
-          <>
-            <Button variant="secondary" size="md" onClick={exportCsv}>
-              <Download className="h-3.5 w-3.5" /> Export
-            </Button>
-            <Link to="/documents" className={buttonStyles("primary", "md")}>
-              <FileSearch className="h-3.5 w-3.5" /> Ingest document
-            </Link>
-          </>
+          <Button variant="secondary" size="md" onClick={exportCsv}>
+            <Download className="h-3.5 w-3.5" /> Export
+          </Button>
         }
       />
 
@@ -418,12 +451,12 @@ export function TradeMatchingPage() {
           {
             label: "Avg. confidence",
             value: `${stats.averageConfidence.toFixed(1)}%`,
-            tone: "text-accent-300",
+            tone: "text-slate-200",
           },
         ].map((item) => (
           <div
             key={item.label}
-            className="rounded-lg border border-white/[0.06] bg-ink-900/50 px-4 py-3"
+            className="rounded-lg border border-white/[0.06] bg-ink-900 px-4 py-3"
           >
             <p className="text-[10px] text-slate-500">{item.label}</p>
             <p className={cn("mt-1 text-lg font-semibold tabular-nums", item.tone)}>
@@ -432,6 +465,13 @@ export function TradeMatchingPage() {
           </div>
         ))}
       </div>
+
+      <DeleteTradeDialog
+        open={deleteTarget !== null}
+        trade={deleteTarget}
+        onClose={() => setDeleteTarget(null)}
+        onDeleted={() => setDeleteTarget(null)}
+      />
 
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <Tabs
@@ -466,7 +506,7 @@ export function TradeMatchingPage() {
 
       {tab === "reconciliation" ? (
         <>
-          <div className="mb-3 grid grid-cols-1 gap-2.5 rounded-xl border border-white/[0.06] bg-ink-900/50 p-3 sm:grid-cols-2 lg:grid-cols-5">
+          <div className="mb-3 grid grid-cols-1 gap-2.5 rounded-lg border border-white/[0.06] bg-ink-900 p-3 sm:grid-cols-2 lg:grid-cols-5">
             <div className="relative sm:col-span-2 lg:col-span-1">
               <Label htmlFor="trade-search">Search</Label>
               <Search className="pointer-events-none absolute bottom-2.5 left-3 h-3.5 w-3.5 text-slate-500" />
@@ -545,7 +585,7 @@ export function TradeMatchingPage() {
             ) : null}
           </div>
 
-          <div className="overflow-hidden rounded-xl border border-white/[0.06] bg-ink-900/60 shadow-card">
+          <div className="overflow-hidden rounded-lg border border-white/[0.06] bg-ink-900 shadow-card">
             <DataTable
               columns={columns}
               data={filtered}
@@ -564,7 +604,7 @@ export function TradeMatchingPage() {
         </>
       ) : (
         <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-          <section className="overflow-hidden rounded-xl border border-white/[0.06] bg-ink-900/60 shadow-card">
+          <section className="overflow-hidden rounded-lg border border-white/[0.06] bg-ink-900 shadow-card">
             <div className="flex items-center justify-between border-b border-white/[0.06] px-4 py-3">
               <div className="flex items-center gap-2">
                 <Unlink className="h-3.5 w-3.5 text-caution-400" />
@@ -635,7 +675,7 @@ export function TradeMatchingPage() {
             )}
           </section>
 
-          <section className="overflow-hidden rounded-xl border border-white/[0.06] bg-ink-900/60 shadow-card">
+          <section className="overflow-hidden rounded-lg border border-white/[0.06] bg-ink-900 shadow-card">
             <div className="flex items-center justify-between border-b border-white/[0.06] px-4 py-3">
               <div className="flex items-center gap-2">
                 <Clock4 className="h-3.5 w-3.5 text-caution-400" />
@@ -673,7 +713,7 @@ export function TradeMatchingPage() {
                     </div>
                     <Link
                       to={`/trades/${trade.id}`}
-                      className="inline-flex items-center gap-1 text-[10px] text-accent-300 transition hover:text-accent-200"
+                      className="inline-flex items-center gap-1 text-[10px] text-slate-300 transition hover:text-white"
                     >
                       Inspect <ArrowRight className="h-3 w-3" />
                     </Link>

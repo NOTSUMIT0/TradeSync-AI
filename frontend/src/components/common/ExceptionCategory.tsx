@@ -32,14 +32,14 @@ export const CATEGORY_META: Record<
   },
   "Settlement date mismatch": {
     icon: CalendarClock,
-    color: "text-accent-300",
-    bg: "bg-accent-500/10 border-accent-500/20",
+    color: "text-slate-300",
+    bg: "bg-white/[0.05] border-white/[0.1]",
     short: "Settlement",
   },
   "Counterparty mismatch": {
     icon: Users,
-    color: "text-[#a78bfa]",
-    bg: "bg-[#a78bfa]/10 border-[#a78bfa]/20",
+    color: "text-slate-300",
+    bg: "bg-white/[0.05] border-white/[0.1]",
     short: "Counterparty",
   },
   "Missing trade information": {
@@ -50,14 +50,14 @@ export const CATEGORY_META: Record<
   },
   "Instrument mismatch": {
     icon: ArrowLeftRight,
-    color: "text-[#f472b6]",
-    bg: "bg-[#f472b6]/10 border-[#f472b6]/20",
+    color: "text-caution-300",
+    bg: "bg-caution-500/10 border-caution-500/20",
     short: "Instrument",
   },
   "Trade date mismatch": {
     icon: CalendarDays,
-    color: "text-positive-300",
-    bg: "bg-positive-500/10 border-positive-500/20",
+    color: "text-slate-300",
+    bg: "bg-white/[0.05] border-white/[0.1]",
     short: "Trade date",
   },
   "Currency mismatch": {
@@ -68,8 +68,8 @@ export const CATEGORY_META: Record<
   },
   "Transaction type mismatch": {
     icon: Repeat,
-    color: "text-accent-200",
-    bg: "bg-accent-500/10 border-accent-500/20",
+    color: "text-slate-300",
+    bg: "bg-white/[0.05] border-white/[0.1]",
     short: "Side",
   },
   "Trade reference mismatch": {

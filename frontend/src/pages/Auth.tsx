@@ -29,6 +29,7 @@ export function AuthPage() {
   const [role, setRole] = useState<"analyst" | "viewer">("analyst");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -47,18 +48,25 @@ export function AuthPage() {
       return;
     }
     setSubmitting(true);
+    setNotice(null);
     try {
       if (mode === "register") {
-        await actions.register({
+        const created = await actions.register({
           email: email.trim(),
           password,
           full_name: fullName.trim(),
           role,
         });
+        setNotice(
+          `Registration received for ${created.email}. An administrator must approve your account before you can sign in.`,
+        );
+        setMode("login");
+        setPassword("");
+        setError(null);
       } else {
         await actions.login(email.trim(), password);
+        navigate("/", { replace: true });
       }
-      navigate("/", { replace: true });
     } catch (err) {
       setError(
         err instanceof ApiError
@@ -73,32 +81,26 @@ export function AuthPage() {
   };
 
   return (
-    <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-ink-975 px-4 py-10 text-slate-200">
-      <div className="pointer-events-none absolute inset-0">
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_65%_55%_at_50%_-10%,rgba(8,145,178,0.22),transparent_70%)]" />
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_45%_40%_at_100%_100%,rgba(251,113,133,0.08),transparent_65%)]" />
-        <div className="absolute inset-0 opacity-[0.3] [background-image:linear-gradient(rgba(148,163,184,0.04)_1px,transparent_1px),linear-gradient(90deg,rgba(148,163,184,0.04)_1px,transparent_1px)] [background-size:56px_56px]" />
-      </div>
-
-      <div className="relative z-10 grid w-full max-w-5xl grid-cols-1 overflow-hidden rounded-2xl border border-white/[0.08] bg-ink-900/80 shadow-popover backdrop-blur-xl lg:grid-cols-2">
-        <div className="hidden flex-col justify-between border-r border-white/[0.06] bg-gradient-to-br from-accent-500/[0.08] via-transparent to-transparent p-8 lg:flex">
+    <div className="relative flex min-h-screen items-center justify-center bg-ink-975 px-4 py-10 text-slate-200">
+      <div className="grid w-full max-w-5xl grid-cols-1 overflow-hidden rounded-lg border border-white/[0.08] bg-ink-900 shadow-card lg:grid-cols-2">
+        <div className="hidden flex-col justify-between border-r border-white/[0.06] bg-white/[0.015] p-8 lg:flex">
           <div>
             <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-accent-400 to-accent-600 shadow-[0_4px_20px_-4px_rgba(8,145,178,0.8)]">
+              <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-white/15 bg-white text-ink-975">
                 <svg viewBox="0 0 24 24" className="h-6 w-6" aria-hidden>
                   <path
                     d="M5 7.5h11.5M9 12h10M5.5 16.5h9"
                     fill="none"
-                    stroke="#04141c"
+                    stroke="currentColor"
                     strokeWidth="2.2"
                     strokeLinecap="round"
                   />
-                  <circle cx="18.5" cy="7.5" r="1.8" fill="#04141c" />
+                  <circle cx="18.5" cy="7.5" r="1.8" fill="currentColor" />
                 </svg>
               </div>
               <div>
                 <p className="text-lg font-semibold tracking-tight text-white">
-                  TradeSync <span className="text-accent-400">AI</span>
+                  TradeSync <span className="text-slate-300">AI</span>
                 </p>
                 <p className="text-[10px] font-medium uppercase tracking-[0.18em] text-slate-500">
                   Post-trade intelligence
@@ -138,7 +140,7 @@ export function AuthPage() {
                 },
               ].map((item) => (
                 <div key={item.title} className="flex gap-3">
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-accent-500/20 bg-accent-500/[0.06] text-accent-300">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/[0.1] bg-white/[0.04] text-slate-300">
                     <item.icon className="h-3.5 w-3.5" />
                   </span>
                   <div>
@@ -163,14 +165,14 @@ export function AuthPage() {
         <div className="p-6 sm:p-8">
           <div className="mb-6 flex items-center justify-between">
             <div>
-              <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-accent-400/80">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-400">
                 {mode === "login" ? "Welcome back" : "Create account"}
               </p>
               <h2 className="mt-1 text-lg font-semibold text-white">
                 {mode === "login" ? "Sign in to workspace" : "Register access"}
               </h2>
             </div>
-            <Badge variant="accent" className="text-[9px] uppercase">
+            <Badge variant="neutral" className="text-[9px] uppercase">
               API session
             </Badge>
           </div>
@@ -183,11 +185,12 @@ export function AuthPage() {
                 onClick={() => {
                   setMode(item);
                   setError(null);
+                  setNotice(null);
                 }}
                 className={cn(
                   "h-8 rounded-md text-xs font-medium transition",
                   mode === item
-                    ? "bg-accent-500/15 text-accent-200 shadow-[inset_0_0_0_1px_rgba(34,211,238,0.2)]"
+                    ? "bg-white/10 text-white"
                     : "text-slate-500 hover:text-slate-300",
                 )}
               >
@@ -231,7 +234,8 @@ export function AuthPage() {
                   </Select>
                   <p className="mt-1.5 text-[10px] leading-relaxed text-slate-500">
                     Self-registration is limited to analyst and viewer accounts.
-                    Admin and ops-manager accounts are provisioned by the
+                    New accounts remain pending until an administrator approves
+                    them; admin and ops-manager accounts are provisioned by the
                     backend administrator.
                   </p>
                 </div>
@@ -276,6 +280,15 @@ export function AuthPage() {
               </div>
             </div>
 
+            {notice ? (
+              <div
+                role="status"
+                className="rounded-lg border border-positive-500/25 bg-positive-500/[0.06] px-3 py-2.5 text-[11px] leading-relaxed text-positive-300"
+              >
+                {notice}
+              </div>
+            ) : null}
+
             {error || state.error ? (
               <div
                 role="alert"
@@ -295,11 +308,13 @@ export function AuthPage() {
               {submitting ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" />
-                  {mode === "login" ? "Signing in…" : "Creating account…"}
+                  {mode === "login"
+                    ? "Signing in…"
+                    : "Requesting registration…"}
                 </>
               ) : (
                 <>
-                  {mode === "login" ? "Sign in" : "Register & sign in"}
+                  {mode === "login" ? "Sign in" : "Request registration"}
                   <ArrowRight className="h-3.5 w-3.5" />
                 </>
               )}

@@ -25,7 +25,6 @@ import {
   Layers3,
   ShieldAlert,
   Sparkles,
-  Upload,
   UserRound,
 } from "lucide-react";
 import { useApp } from "@/store/AppStore";
@@ -56,7 +55,6 @@ import {
   ChartTooltip,
 } from "@/components/dashboard/ChartCard";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
-import { buttonStyles } from "@/components/ui/button";
 import {
   DirectionBadge,
   ExceptionStatusBadge,
@@ -64,22 +62,7 @@ import {
   RiskBadge,
 } from "@/components/common/badges";
 import { cn } from "@/lib/utils";
-
-const CATEGORY_COLORS = [
-  "#fbbf24",
-  "#fb7185",
-  "#22d3ee",
-  "#a78bfa",
-  "#94a3b8",
-  "#f472b6",
-];
-
-const RISK_COLORS: Record<string, string> = {
-  critical: "#f43f5e",
-  high: "#fb7185",
-  medium: "#fbbf24",
-  low: "#34d399",
-};
+import { CATEGORY_COLORS, CHART, RISK_COLORS } from "@/lib/chartTheme";
 
 export function OverviewPage() {
   const { state } = useApp();
@@ -123,29 +106,13 @@ export function OverviewPage() {
               <Clock4 className="h-3 w-3 text-slate-600" />
               {formatDate(new Date().toISOString())} · Cycle 09:30 GMT
             </span>
-            <span className="inline-flex items-center gap-1.5 rounded-md border border-positive-500/15 bg-positive-500/[0.05] px-2 py-1 text-positive-400/90">
-              <span className="h-1 w-1 rounded-full bg-positive-400" />
-              Reconciliation complete
-            </span>
           </div>
-        }
-        actions={
-          <>
-            <Link
-              to="/exceptions"
-              className={buttonStyles("secondary", "md")}
-            >
-              <ShieldAlert className="h-3.5 w-3.5" /> Review exceptions
-            </Link>
-            <Link to="/documents" className={buttonStyles("primary", "md")}>
-              <Upload className="h-3.5 w-3.5" /> Upload document
-            </Link>
-          </>
         }
       />
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6">
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-6">
         <KpiCard
+          compact
           label="Trades processed"
           value={formatNumber(kpis.totalProcessed)}
           icon={<Layers3 className="h-3.5 w-3.5" />}
@@ -156,6 +123,7 @@ export function OverviewPage() {
           sub="vs prior 7d"
         />
         <KpiCard
+          compact
           label="Successfully matched"
           value={formatNumber(kpis.matched)}
           icon={<CheckCircle2 className="h-3.5 w-3.5" />}
@@ -163,13 +131,15 @@ export function OverviewPage() {
           trend={{ value: `${kpis.resolvedExceptions} exceptions closed`, direction: "flat" }}
         />
         <KpiCard
+          compact
           label="Unmatched trades"
           value={formatNumber(kpis.unmatched)}
           icon={<AlertTriangle className="h-3.5 w-3.5" />}
           tone="warning"
-          sub={`${state.confirmations.filter((item) => item.status === "pending_approval").length} confirmations awaiting approval`}
+          sub={`${state.confirmations.filter((item) => item.status === "pending_approval").length} awaiting approval`}
         />
         <KpiCard
+          compact
           label="Pending exceptions"
           value={formatNumber(kpis.pendingExceptions)}
           icon={<ShieldAlert className="h-3.5 w-3.5" />}
@@ -182,6 +152,7 @@ export function OverviewPage() {
           onClick={() => navigate("/exceptions")}
         />
         <KpiCard
+          compact
           label="Automated match rate"
           value={formatPercent(kpis.matchRate)}
           icon={<Gauge className="h-3.5 w-3.5" />}
@@ -193,6 +164,7 @@ export function OverviewPage() {
           sub="across 14 days"
         />
         <KpiCard
+          compact
           label="High-risk trades"
           value={formatNumber(kpis.highRisk)}
           icon={<Flame className="h-3.5 w-3.5" />}
@@ -202,40 +174,35 @@ export function OverviewPage() {
         />
       </div>
 
-      <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-3">
+      <div className="mt-3 grid grid-cols-1 gap-3 xl:grid-cols-3">
         <ChartCard
+          compact
           title="Trade processing volume"
           description="Confirmations received and reconciled over the last 14 days"
           className="xl:col-span-2"
           actions={
             <ChartLegend
               items={[
-                { label: "Processed", color: "#22d3ee" },
-                { label: "Matched", color: "#34d399" },
+                { label: "Processed", color: CHART.neutralStrong },
+                { label: "Matched", color: CHART.success },
               ]}
             />
           }
           footer={`${recentVolume} documents processed in the last 7 days · ${previousVolume} in the prior period`}
         >
-          <div className="h-[248px] w-full">
+          <div className="h-[196px] w-full">
             <ResponsiveContainer width="100%" height="100%">
               <ComposedChart
                 data={volume}
                 margin={{ top: 8, right: 4, left: -22, bottom: 0 }}
               >
-                <defs>
-                  <linearGradient id="volumeFill" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#22d3ee" stopOpacity={0.22} />
-                    <stop offset="100%" stopColor="#22d3ee" stopOpacity={0} />
-                  </linearGradient>
-                </defs>
                 <CartesianGrid
-                  stroke="rgba(148,163,184,0.06)"
+                  stroke={CHART.grid}
                   vertical={false}
                 />
                 <XAxis
                   dataKey="label"
-                  tick={{ fontSize: 9, fill: "#64748b" }}
+                  tick={{ fontSize: 9, fill: CHART.axis }}
                   tickLine={false}
                   axisLine={false}
                   interval="preserveStartEnd"
@@ -243,28 +210,29 @@ export function OverviewPage() {
                 />
                 <YAxis
                   allowDecimals={false}
-                  tick={{ fontSize: 9, fill: "#64748b" }}
+                  tick={{ fontSize: 9, fill: CHART.axis }}
                   tickLine={false}
                   axisLine={false}
                   width={44}
                 />
                 <Tooltip
                   content={<ChartTooltip />}
-                  cursor={{ stroke: "rgba(255,255,255,0.08)" }}
+                  cursor={{ stroke: CHART.cursorStroke }}
                 />
                 <Area
                   type="monotone"
                   dataKey="volume"
                   name="Processed"
-                  stroke="#22d3ee"
+                  stroke={CHART.neutralStrong}
                   strokeWidth={1.8}
-                  fill="url(#volumeFill)"
+                  fill={CHART.neutralStrong}
+                  fillOpacity={0.08}
                 />
                 <Line
                   type="monotone"
                   dataKey="matched"
                   name="Matched"
-                  stroke="#34d399"
+                  stroke={CHART.success}
                   strokeWidth={1.5}
                   dot={false}
                   strokeDasharray="4 3"
@@ -275,26 +243,27 @@ export function OverviewPage() {
         </ChartCard>
 
         <ChartCard
+          compact
           title="Matching outcomes"
           description="Distribution of current reconciliation state"
           actions={
             <Link
               to="/trades"
-              className="inline-flex items-center gap-1 text-[10px] font-medium text-accent-300 transition hover:text-accent-200"
+              className="inline-flex items-center gap-1 text-[10px] font-medium text-slate-300 transition hover:text-slate-200"
             >
               Workspace <ArrowRight className="h-3 w-3" />
             </Link>
           }
         >
-          <div className="relative mx-auto h-[168px] w-full">
+          <div className="relative mx-auto h-[140px] w-full">
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
                 <Pie
                   data={breakdown}
                   dataKey="value"
                   nameKey="name"
-                  innerRadius={54}
-                  outerRadius={72}
+                  innerRadius={44}
+                  outerRadius={60}
                   paddingAngle={3}
                   stroke="none"
                 >
@@ -339,33 +308,34 @@ export function OverviewPage() {
         </ChartCard>
       </div>
 
-      <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
+      <div className="mt-3 grid grid-cols-1 gap-3 lg:grid-cols-2">
         <ChartCard
+          compact
           title="Daily reconciliation activity"
           description="Automated outcomes by processing day"
           actions={
             <ChartLegend
               items={[
-                { label: "Matched", color: "#34d399" },
-                { label: "Exceptions", color: "#fb7185" },
-                { label: "Pending", color: "#fbbf24" },
+                { label: "Matched", color: CHART.success },
+                { label: "Exceptions", color: CHART.critical },
+                { label: "Pending", color: CHART.warning },
               ]}
             />
           }
         >
-          <div className="h-[220px] w-full">
+          <div className="h-[184px] w-full">
             <ResponsiveContainer width="100%" height="100%">
               <ComposedChart
                 data={volume}
                 margin={{ top: 8, right: 4, left: -24, bottom: 0 }}
               >
                 <CartesianGrid
-                  stroke="rgba(148,163,184,0.06)"
+                  stroke={CHART.grid}
                   vertical={false}
                 />
                 <XAxis
                   dataKey="label"
-                  tick={{ fontSize: 9, fill: "#64748b" }}
+                  tick={{ fontSize: 9, fill: CHART.axis }}
                   tickLine={false}
                   axisLine={false}
                   interval="preserveStartEnd"
@@ -373,20 +343,20 @@ export function OverviewPage() {
                 />
                 <YAxis
                   allowDecimals={false}
-                  tick={{ fontSize: 9, fill: "#64748b" }}
+                  tick={{ fontSize: 9, fill: CHART.axis }}
                   tickLine={false}
                   axisLine={false}
                   width={44}
                 />
                 <Tooltip
                   content={<ChartTooltip />}
-                  cursor={{ fill: "rgba(255,255,255,0.03)" }}
+                  cursor={{ fill: CHART.cursor }}
                 />
                 <Bar
                   dataKey="matched"
                   name="Matched"
                   stackId="a"
-                  fill="#34d399"
+                  fill={CHART.success}
                   fillOpacity={0.8}
                   barSize={11}
                 />
@@ -394,7 +364,7 @@ export function OverviewPage() {
                   dataKey="exceptions"
                   name="Exceptions"
                   stackId="a"
-                  fill="#fb7185"
+                  fill={CHART.critical}
                   fillOpacity={0.85}
                   barSize={11}
                 />
@@ -402,7 +372,7 @@ export function OverviewPage() {
                   dataKey="pending"
                   name="Pending"
                   stackId="a"
-                  fill="#fbbf24"
+                  fill={CHART.warning}
                   fillOpacity={0.6}
                   radius={[3, 3, 0, 0]}
                   barSize={11}
@@ -413,18 +383,19 @@ export function OverviewPage() {
         </ChartCard>
 
         <ChartCard
+          compact
           title="Exception distribution"
           description="Open exceptions by category"
           actions={
             <Link
               to="/exceptions"
-              className="inline-flex items-center gap-1 text-[10px] font-medium text-accent-300 transition hover:text-accent-200"
+              className="inline-flex items-center gap-1 text-[10px] font-medium text-slate-300 transition hover:text-slate-200"
             >
               Queue <ArrowRight className="h-3 w-3" />
             </Link>
           }
         >
-          <div className="h-[220px] w-full">
+          <div className="h-[184px] w-full">
             <ResponsiveContainer width="100%" height="100%">
               <ComposedChart
                 layout="vertical"
@@ -432,7 +403,7 @@ export function OverviewPage() {
                 margin={{ top: 4, right: 18, left: 0, bottom: 0 }}
               >
                 <CartesianGrid
-                  stroke="rgba(148,163,184,0.05)"
+                  stroke={CHART.grid}
                   horizontal={false}
                 />
                 <XAxis type="number" hide allowDecimals={false} />
@@ -440,13 +411,13 @@ export function OverviewPage() {
                   type="category"
                   dataKey="name"
                   width={124}
-                  tick={{ fontSize: 9, fill: "#94a3b8" }}
+                  tick={{ fontSize: 9, fill: CHART.axisStrong }}
                   tickLine={false}
                   axisLine={false}
                 />
                 <Tooltip
                   content={<ChartTooltip />}
-                  cursor={{ fill: "rgba(255,255,255,0.03)" }}
+                  cursor={{ fill: CHART.cursor }}
                 />
                 <Bar dataKey="value" name="Exceptions" barSize={12} radius={[0, 3, 3, 0]}>
                   {distribution.map((item, index) => (
@@ -462,9 +433,9 @@ export function OverviewPage() {
         </ChartCard>
       </div>
 
-      <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-3">
+      <div className="mt-3 grid grid-cols-1 gap-3 xl:grid-cols-3">
         <Card className="overflow-hidden xl:col-span-2">
-          <CardHeader className="items-center">
+          <CardHeader className="items-center px-4 py-2.5">
             <div>
               <CardTitle>Priority exceptions</CardTitle>
               <p className="mt-0.5 text-[11px] text-slate-500">
@@ -473,22 +444,22 @@ export function OverviewPage() {
             </div>
             <Link
               to="/exceptions"
-              className="inline-flex items-center gap-1 text-[10px] font-medium text-accent-300 transition hover:text-accent-200"
+              className="inline-flex items-center gap-1 text-[10px] font-medium text-slate-300 transition hover:text-slate-200"
             >
               Full queue <ArrowRight className="h-3 w-3" />
             </Link>
           </CardHeader>
           <div className="scrollbar-thin overflow-x-auto">
-            <table className="w-full min-w-[760px] text-left">
+            <table className="w-full min-w-[720px] text-left">
               <thead>
                 <tr className="border-b border-white/[0.05] text-[9px] uppercase tracking-[0.12em] text-slate-600">
-                  <th className="px-5 py-2.5 font-semibold">Trade</th>
-                  <th className="px-3 py-2.5 font-semibold">Counterparty / instrument</th>
-                  <th className="px-3 py-2.5 font-semibold">Value</th>
-                  <th className="px-3 py-2.5 font-semibold">Discrepancy</th>
-                  <th className="px-3 py-2.5 font-semibold">Risk</th>
-                  <th className="px-3 py-2.5 font-semibold">Settlement</th>
-                  <th className="px-5 py-2.5 text-right font-semibold">Status</th>
+                  <th className="px-4 py-2 font-semibold">Trade</th>
+                  <th className="px-3 py-2 font-semibold">Counterparty / instrument</th>
+                  <th className="px-3 py-2 font-semibold">Value</th>
+                  <th className="px-3 py-2 font-semibold">Discrepancy</th>
+                  <th className="px-3 py-2 font-semibold">Risk</th>
+                  <th className="px-3 py-2 font-semibold">Settlement</th>
+                  <th className="px-4 py-2 text-right font-semibold">Status</th>
                 </tr>
               </thead>
               <tbody>
@@ -498,7 +469,7 @@ export function OverviewPage() {
                     onClick={() => navigate(`/exceptions/${exception.id}`)}
                     className="group cursor-pointer border-b border-white/[0.035] transition hover:bg-white/[0.03]"
                   >
-                    <td className="px-5 py-3">
+                    <td className="px-4 py-2">
                       <p className="font-mono text-[11px] text-slate-200">
                         {exception.internalTrade?.tradeId ??
                           exception.tradeReference ??
@@ -508,7 +479,7 @@ export function OverviewPage() {
                         {exception.id}
                       </p>
                     </td>
-                    <td className="px-3 py-3">
+                    <td className="px-3 py-2">
                       <div className="flex items-center gap-2">
                         {exception.internalTrade ? (
                           <DirectionBadge
@@ -528,7 +499,7 @@ export function OverviewPage() {
                         </div>
                       </div>
                     </td>
-                    <td className="px-3 py-3 font-mono text-[11px] tabular-nums text-slate-300">
+                    <td className="px-3 py-2 font-mono text-[11px] tabular-nums text-slate-300">
                       {exception.internalTrade
                         ? formatMoney(
                             exception.internalTrade.quantity *
@@ -538,7 +509,7 @@ export function OverviewPage() {
                           )
                         : formatUsdCompact(exception.exposureUsd)}
                     </td>
-                    <td className="px-3 py-3">
+                    <td className="px-3 py-2">
                       <p className="text-[11px] text-slate-300">
                         {exception.category}
                       </p>
@@ -548,16 +519,16 @@ export function OverviewPage() {
                         · {exception.match.confidence}% confidence
                       </p>
                     </td>
-                    <td className="px-3 py-3">
+                    <td className="px-3 py-2">
                       <div className="flex items-center gap-1.5">
                         <PriorityBadge priority={exception.priority} />
                         <RiskBadge level={exception.riskLevel} showDot={false} />
                       </div>
                     </td>
-                    <td className="px-3 py-3 text-[10px] text-slate-400">
+                    <td className="px-3 py-2 text-[10px] text-slate-400">
                       {formatShortDate(exception.settlementDeadline)}
                     </td>
-                    <td className="px-5 py-3 text-right">
+                    <td className="px-4 py-2 text-right">
                       <ExceptionStatusBadge status={exception.status} />
                     </td>
                   </tr>
@@ -566,34 +537,34 @@ export function OverviewPage() {
             </table>
           </div>
           {exceptions.length === 0 ? (
-            <div className="px-5 py-10 text-center text-xs text-slate-500">
+            <div className="px-4 py-8 text-center text-xs text-slate-500">
               No unresolved exceptions. The queue is clear.
             </div>
           ) : null}
         </Card>
 
-        <div className="grid gap-4">
+        <div className="grid gap-3">
           <ChartCard
+            compact
             title="Risk distribution"
             description="Unresolved exceptions by severity"
-            bodyClassName="p-4"
           >
-            <div className="relative mx-auto h-[132px] w-full">
+            <div className="relative mx-auto h-[112px] w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
                   <Pie
                     data={risk}
                     dataKey="value"
                     nameKey="name"
-                    innerRadius={42}
-                    outerRadius={58}
+                    innerRadius={36}
+                    outerRadius={50}
                     paddingAngle={3}
                     stroke="none"
                   >
                     {risk.map((item) => (
                       <Cell
                         key={item.name}
-                        fill={RISK_COLORS[item.name] ?? "#64748b"}
+                        fill={RISK_COLORS[item.name] ?? CHART.neutral}
                       />
                     ))}
                   </Pie>
@@ -619,7 +590,7 @@ export function OverviewPage() {
                     <span
                       className="h-1.5 w-1.5 rounded-full"
                       style={{
-                        backgroundColor: RISK_COLORS[item.name] ?? "#64748b",
+                        backgroundColor: RISK_COLORS[item.name] ?? CHART.neutral,
                       }}
                     />
                     {item.name}
@@ -633,13 +604,13 @@ export function OverviewPage() {
           </ChartCard>
 
           <Card>
-            <CardHeader className="py-3">
+            <CardHeader className="px-4 py-2.5">
               <CardTitle>Settlement watch</CardTitle>
               <span className="text-[9px] uppercase tracking-wider text-slate-600">
                 Unresolved
               </span>
             </CardHeader>
-            <div className="space-y-2.5 px-4 py-3.5">
+            <div className="space-y-2 px-4 py-2.5">
               {settlement.map((bucket) => {
                 const max = Math.max(...settlement.map((item) => item.value), 1);
                 return (
@@ -658,7 +629,7 @@ export function OverviewPage() {
                             ? "bg-critical-400"
                             : bucket.name === "1–2 days"
                               ? "bg-caution-400"
-                              : "bg-accent-500/70",
+                              : "bg-slate-400",
                         )}
                         style={{
                           width: `${(bucket.value / max) * 100}%`,
@@ -673,8 +644,8 @@ export function OverviewPage() {
         </div>
       </div>
 
-      <Card className="mt-4 overflow-hidden">
-        <CardHeader className="items-center">
+      <Card className="mt-3 overflow-hidden">
+        <CardHeader className="items-center px-4 py-2.5">
           <div>
             <CardTitle>Recent activity</CardTitle>
             <p className="mt-0.5 text-[11px] text-slate-500">
@@ -683,7 +654,7 @@ export function OverviewPage() {
           </div>
           <Link
             to="/audit"
-            className="inline-flex items-center gap-1 text-[10px] font-medium text-accent-300 transition hover:text-accent-200"
+            className="inline-flex items-center gap-1 text-[10px] font-medium text-slate-300 transition hover:text-slate-200"
           >
             Audit trail <ArrowRight className="h-3 w-3" />
           </Link>
@@ -692,15 +663,15 @@ export function OverviewPage() {
           {recent.map((event) => (
             <div
               key={event.id}
-              className="flex flex-wrap items-center gap-3 px-5 py-3 transition hover:bg-white/[0.02]"
+              className="flex flex-wrap items-center gap-2.5 px-4 py-2 transition hover:bg-white/[0.02]"
             >
               <span
                 className={cn(
                   "flex h-7 w-7 shrink-0 items-center justify-center rounded-md border",
                   event.actorType === "human"
-                    ? "border-accent-500/20 bg-accent-500/[0.06] text-accent-300"
+                    ? "border-white/[0.1] bg-white/[0.04] text-slate-300"
                     : event.actorType === "ai"
-                      ? "border-[#a78bfa]/20 bg-[#a78bfa]/[0.06] text-[#a78bfa]"
+                      ? "border-white/[0.1] bg-white/[0.05] text-slate-300"
                       : "border-white/[0.08] bg-white/[0.03] text-slate-400",
                 )}
               >

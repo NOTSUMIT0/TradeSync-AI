@@ -107,8 +107,8 @@ export function ExceptionStatusBadge({ status }: { status: ExceptionStatus }) {
       );
     case "in_review":
       return (
-        <Badge variant="accent">
-          <span className="h-1.5 w-1.5 rounded-full bg-accent-300" /> In review
+        <Badge variant="neutral">
+          <span className="h-1.5 w-1.5 rounded-full bg-slate-300" /> In review
         </Badge>
       );
     case "escalated":
@@ -140,13 +140,13 @@ export function ConfirmationStatusBadge({
       );
     case "approved":
       return (
-        <Badge variant="accent">
+        <Badge variant="success">
           <CheckCircle2 className="h-3 w-3" /> Approved
         </Badge>
       );
     case "generated":
       return (
-        <Badge variant="success">
+        <Badge variant="neutral">
           <FileText className="h-3 w-3" /> Generated
         </Badge>
       );
@@ -190,7 +190,7 @@ export function ConfidencePill({
   size?: "sm" | "md";
 }) {
   if (value === null) {
-    return <span className="text-[11px] text-slate-500">—</span>;
+    return <span className="text-[11px] text-slate-500">-</span>;
   }
   const tone =
     value >= 95

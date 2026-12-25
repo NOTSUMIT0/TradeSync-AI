@@ -3,7 +3,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
-from app.models.enums import UserRole
+from app.models.enums import UserApprovalStatus, UserRole
 
 
 class RegisterRequest(BaseModel):
@@ -26,6 +26,10 @@ class UserRead(BaseModel):
     full_name: str
     role: UserRole
     is_active: bool
+    approval_status: UserApprovalStatus = UserApprovalStatus.APPROVED
+    approved_by_id: UUID | None = None
+    approved_at: datetime | None = None
+    rejection_reason: str | None = None
     created_at: datetime
 
 
@@ -33,3 +37,7 @@ class TokenResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"
     user: UserRead
+
+
+class RejectUserRequest(BaseModel):
+    reason: str | None = Field(default=None, max_length=1000)

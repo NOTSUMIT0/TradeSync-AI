@@ -56,6 +56,8 @@ export type Priority = "P1" | "P2" | "P3" | "P4";
 
 export type UserRole = "admin" | "ops_manager" | "analyst" | "viewer";
 
+export type UserApprovalStatus = "pending" | "approved" | "rejected";
+
 // ---------------------------------------------------------------------------
 // API DTOs (mirror backend schemas; decimals/dates arrive as strings)
 // ---------------------------------------------------------------------------
@@ -66,6 +68,10 @@ export interface UserRead {
   full_name: string;
   role: UserRole;
   is_active: boolean;
+  approval_status: UserApprovalStatus;
+  approved_by_id: string | null;
+  approved_at: string | null;
+  rejection_reason: string | null;
   created_at: string;
 }
 

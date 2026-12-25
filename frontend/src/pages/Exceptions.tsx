@@ -8,7 +8,6 @@ import {
   FilterX,
   Flame,
   Search,
-  Settings2,
   ShieldAlert,
   Timer,
   Wallet,
@@ -27,7 +26,7 @@ import {
 import { PageHeader } from "@/components/common/PageHeader";
 import { DataTable } from "@/components/ui/data-table";
 import { Input, Label, Select } from "@/components/ui/input";
-import { Button, buttonStyles } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
 import {
   ExceptionStatusBadge,
@@ -166,18 +165,13 @@ export function ExceptionsPage() {
         ),
       },
       {
-        id: "counterparty",
-        header: "Trade / counterparty",
-        accessorFn: (row) => exceptionCounterparty(row),
+        id: "instrument",
+        header: "Instrument",
+        accessorFn: (row) => exceptionInstrument(row),
         cell: ({ row }) => (
-          <div>
-            <p className="text-[11px] text-slate-300">
-              {exceptionCounterparty(row.original)}
-            </p>
-            <p className="mt-0.5 text-[9px] text-slate-600">
-              {exceptionInstrument(row.original)}
-            </p>
-          </div>
+          <p className="text-[11px] text-slate-300">
+            {exceptionInstrument(row.original)}
+          </p>
         ),
       },
       {
@@ -328,14 +322,9 @@ export function ExceptionsPage() {
         title="Exception queue"
         description="Risk-ranked trade discrepancies with reviewer assignment, approval and correction workflows. Every action is attributable and audited."
         actions={
-          <>
-            <Link to="/settings" className={buttonStyles("secondary", "md")}>
-              <Settings2 className="h-3.5 w-3.5" /> Risk thresholds
-            </Link>
-            <Button variant="secondary" size="md" onClick={exportCsv}>
-              <Download className="h-3.5 w-3.5" /> Export queue
-            </Button>
-          </>
+          <Button variant="secondary" size="md" onClick={exportCsv}>
+            <Download className="h-3.5 w-3.5" /> Export queue
+          </Button>
         }
       />
 
@@ -380,7 +369,7 @@ export function ExceptionsPage() {
         ].map((item) => (
           <div
             key={item.label}
-            className="rounded-lg border border-white/[0.06] bg-ink-900/50 px-4 py-3"
+            className="rounded-lg border border-white/[0.06] bg-ink-900 px-4 py-3"
           >
             <div className="flex items-center justify-between">
               <p className="text-[10px] text-slate-500">{item.label}</p>
@@ -394,7 +383,7 @@ export function ExceptionsPage() {
         ))}
       </div>
 
-      <div className="mb-3 grid grid-cols-1 gap-2.5 rounded-xl border border-white/[0.06] bg-ink-900/50 p-3 sm:grid-cols-2 lg:grid-cols-6">
+      <div className="mb-3 grid grid-cols-1 gap-2.5 rounded-lg border border-white/[0.06] bg-ink-900 p-3 sm:grid-cols-2 lg:grid-cols-6">
         <div className="relative sm:col-span-2 lg:col-span-1">
           <Label htmlFor="exception-search">Search</Label>
           <Search className="pointer-events-none absolute bottom-2.5 left-3 h-3.5 w-3.5 text-slate-500" />
@@ -402,7 +391,7 @@ export function ExceptionsPage() {
             id="exception-search"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="ID, trade, counterparty…"
+            placeholder="ID, trade, instrument…"
             className="pl-9"
           />
         </div>
@@ -483,7 +472,7 @@ export function ExceptionsPage() {
         </div>
       </div>
 
-      <div className="overflow-hidden rounded-xl border border-white/[0.06] bg-ink-900/60 shadow-card">
+      <div className="overflow-hidden rounded-lg border border-white/[0.06] bg-ink-900 shadow-card">
         <DataTable
           columns={columns}
           data={filtered}
@@ -509,7 +498,7 @@ export function ExceptionsPage() {
         </p>
         <Link
           to="/audit"
-          className="inline-flex items-center gap-1 text-accent-300 transition hover:text-accent-200"
+          className="inline-flex items-center gap-1 text-slate-300 transition hover:text-slate-200"
         >
           Review audit trail <ArrowRight className="h-3 w-3" />
         </Link>

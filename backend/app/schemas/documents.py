@@ -68,6 +68,11 @@ class DocumentDetail(DocumentRead):
     match_results: list[MatchResultRead] = []
 
 
+class ProcessDocumentRequest(BaseModel):
+    internal_trade_id: UUID | None = None
+    skip_matching: bool = False
+
+
 class ProcessDocumentResponse(BaseModel):
     document: DocumentRead
     extractions: list[ExtractedTradeRecordRead]

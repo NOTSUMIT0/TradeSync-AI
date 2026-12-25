@@ -34,7 +34,7 @@ export function Progress({
       >
         <div
           className={cn(
-            "h-full rounded-full bg-accent-400 transition-[width] duration-500 ease-out",
+            "h-full rounded-full bg-slate-300 transition-[width] duration-500 ease-out",
             indicatorClassName,
           )}
           style={{ width: `${bounded}%` }}

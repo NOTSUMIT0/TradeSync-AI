@@ -18,7 +18,7 @@ export function ChartTooltip({
 }: TooltipProps<number, string> & TooltipExtra) {
   if (!active || !payload || payload.length === 0) return null;
   return (
-    <div className="rounded-lg border border-white/[0.1] bg-ink-850/95 px-3 py-2 shadow-popover backdrop-blur">
+    <div className="rounded-lg border border-white/[0.1] bg-ink-850 px-3 py-2 shadow-popover">
       {label !== undefined ? (
         <p className="mb-1 text-[10px] font-medium text-slate-400">{label}</p>
       ) : null}
@@ -31,7 +31,7 @@ export function ChartTooltip({
             <span className="flex items-center gap-1.5 text-slate-400">
               <span
                 className="h-1.5 w-1.5 rounded-full"
-                style={{ backgroundColor: item.color ?? "#22d3ee" }}
+                style={{ backgroundColor: item.color ?? "#d4d4d8" }}
               />
               {item.name}
             </span>
@@ -62,6 +62,7 @@ interface ChartCardProps {
   className?: string;
   footer?: ReactNode;
   bodyClassName?: string;
+  compact?: boolean;
 }
 
 export function ChartCard({
@@ -72,15 +73,21 @@ export function ChartCard({
   className,
   footer,
   bodyClassName,
+  compact = false,
 }: ChartCardProps) {
   return (
     <section
       className={cn(
-        "flex flex-col rounded-xl border border-white/[0.06] bg-ink-900/70 shadow-card",
+        "flex flex-col rounded-lg border border-white/[0.07] bg-ink-900 shadow-card",
         className,
       )}
     >
-      <div className="flex flex-wrap items-start justify-between gap-2 border-b border-white/[0.05] px-5 py-3.5">
+      <div
+        className={cn(
+          "flex flex-wrap items-start justify-between gap-2 border-b border-white/[0.06]",
+          compact ? "px-3.5 py-2.5" : "px-4 py-3 sm:px-5",
+        )}
+      >
         <div>
           <h2 className="text-[13px] font-semibold text-slate-100">{title}</h2>
           {description ? (
@@ -89,9 +96,16 @@ export function ChartCard({
         </div>
         {actions}
       </div>
-      <div className={cn("flex-1 p-4 sm:p-5", bodyClassName)}>{children}</div>
+      <div className={cn("flex-1", compact ? "p-3.5" : "p-4", bodyClassName)}>
+        {children}
+      </div>
       {footer ? (
-        <div className="border-t border-white/[0.05] px-5 py-2.5 text-[10px] text-slate-500">
+        <div
+          className={cn(
+            "border-t border-white/[0.05] text-[10px] text-slate-500",
+            compact ? "px-3.5 py-2" : "px-5 py-2.5",
+          )}
+        >
           {footer}
         </div>
       ) : null}

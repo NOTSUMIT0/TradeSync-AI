@@ -20,7 +20,15 @@ from app.core.errors import (
     UnsupportedDocumentError,
     ValidationError,
 )
-from app.db.models import Document, ExtractedTradeRecord, User
+from app.db.models import (
+    ConfirmationRecord,
+    Document,
+    ExceptionRecord,
+    ExtractedTradeRecord,
+    MatchResult,
+    Trade,
+    User,
+)
 from app.models.enums import DocumentFormat, DocumentStatus
 from app.services.audit import record_audit
 from app.services.extraction.parsers import parse_document_content
@@ -214,6 +222,8 @@ def process_document(
     document: Document,
     *,
     actor: User,
+    forced_internal_trade_id: Any | None = None,
+    run_matching: bool = True,
 ) -> tuple[Document, list[ExtractedTradeRecord], list[Any], list[Any]]:
     if document.status == DocumentStatus.PROCESSED.value:
         records, match_results, exceptions = _existing_process_results(db, document)
@@ -341,13 +351,17 @@ def process_document(
             },
         )
 
-    for record in records:
-        match_result, exception = run_matching_for_extracted_record(
-            db, record, actor=actor
-        )
-        match_results.append(match_result)
-        if exception is not None:
-            exceptions.append(exception)
+    if run_matching:
+        for record in records:
+            match_result, exception = run_matching_for_extracted_record(
+                db,
+                record,
+                actor=actor,
+                forced_internal_trade_id=forced_internal_trade_id,
+            )
+            match_results.append(match_result)
+            if exception is not None:
+                exceptions.append(exception)
 
     if confidences:
         average = (sum(confidences, Decimal("0")) / Decimal(len(confidences))).quantize(
@@ -365,3 +379,121 @@ def get_document_or_404(db: Session, document_id: Any) -> Document:
     if document is None:
         raise NotFoundError(f"Document {document_id} not found")
     return document
+
+
+def delete_document(db: Session, document: Document, *, actor: User) -> None:
+    """Delete an ingested document, linked match artifacts, and stored file."""
+    records = list(
+        db.scalars(
+            select(ExtractedTradeRecord).where(
+                ExtractedTradeRecord.document_id == document.id
+            )
+        ).all()
+    )
+    record_ids = [record.id for record in records]
+
+    match_results: list[MatchResult] = []
+    if record_ids:
+        match_results = list(
+            db.scalars(
+                select(MatchResult).where(
+                    MatchResult.extracted_record_id.in_(record_ids)
+                )
+            ).all()
+        )
+    match_ids = [match.id for match in match_results]
+    affected_trade_ids = {
+        match.internal_trade_id
+        for match in match_results
+        if match.internal_trade_id is not None
+    }
+
+    confirmations_deleted = 0
+    if match_ids:
+        confirmations = list(
+            db.scalars(
+                select(ConfirmationRecord).where(
+                    ConfirmationRecord.match_result_id.in_(match_ids)
+                )
+            ).all()
+        )
+        confirmations_deleted = len(confirmations)
+        for confirmation in confirmations:
+            db.delete(confirmation)
+        db.flush()
+
+    exceptions_deleted = 0
+    if match_ids or record_ids:
+        if match_ids and record_ids:
+            exception_query = select(ExceptionRecord).where(
+                ExceptionRecord.match_result_id.in_(match_ids)
+                | ExceptionRecord.extracted_record_id.in_(record_ids)
+            )
+        elif match_ids:
+            exception_query = select(ExceptionRecord).where(
+                ExceptionRecord.match_result_id.in_(match_ids)
+            )
+        else:
+            exception_query = select(ExceptionRecord).where(
+                ExceptionRecord.extracted_record_id.in_(record_ids)
+            )
+        exceptions = list(db.scalars(exception_query).all())
+        exceptions_deleted = len(exceptions)
+        for exception in exceptions:
+            db.delete(exception)
+        db.flush()
+
+    for match_result in match_results:
+        db.delete(match_result)
+    db.flush()
+
+    for trade_id in affected_trade_ids:
+        trade = db.get(Trade, trade_id)
+        if trade is None:
+            continue
+        remaining_match = db.scalar(
+            select(MatchResult.id).where(MatchResult.internal_trade_id == trade.id)
+        )
+        remaining_confirmation = db.scalar(
+            select(ConfirmationRecord.id).where(ConfirmationRecord.trade_id == trade.id)
+        )
+        if remaining_match is None and remaining_confirmation is None:
+            trade.status = "pending"
+
+    document_uuid = str(document.id)
+    file_name = document.file_name
+    previous_status = document.status
+    storage_path = document.storage_path
+    metadata = {
+        "deleted_document_id": document_uuid,
+        "file_name": file_name,
+        "format": document.format,
+        "previous_status": previous_status,
+        "extracted_records_deleted": len(records),
+        "match_results_deleted": len(match_results),
+        "exceptions_deleted": exceptions_deleted,
+        "confirmations_deleted": confirmations_deleted,
+    }
+
+    db.delete(document)
+    db.flush()
+    record_audit(
+        db,
+        event_type="Document deleted",
+        entity_type="document",
+        entity_id=document_uuid,
+        description=(
+            f"Document '{file_name}' ({document_uuid}) deleted by {actor.full_name}."
+        ),
+        actor=actor,
+        previous_status=previous_status,
+        new_status="deleted",
+        metadata=metadata,
+    )
+    db.commit()
+
+    try:
+        stored = _resolve_stored_path(storage_path)
+        stored.unlink(missing_ok=True)
+    except (ValidationError, OSError):
+        pass

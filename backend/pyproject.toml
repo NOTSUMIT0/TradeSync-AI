@@ -43,6 +43,7 @@ select = [
 
 [tool.ruff.lint.flake8-bugbear]
 extend-immutable-calls = [
+    "fastapi.Body",
     "fastapi.Depends",
     "fastapi.File",
     "fastapi.Form",

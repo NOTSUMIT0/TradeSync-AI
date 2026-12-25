@@ -5,7 +5,7 @@ export function Card({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
   return (
     <div
       className={cn(
-        "rounded-xl border border-white/[0.06] bg-ink-900/70 shadow-card backdrop-blur-[2px]",
+        "rounded-lg border border-white/[0.07] bg-ink-900 shadow-card",
         className,
       )}
       {...props}
@@ -20,7 +20,7 @@ export function CardHeader({
   return (
     <div
       className={cn(
-        "flex flex-wrap items-start justify-between gap-3 border-b border-white/[0.05] px-5 py-4",
+        "flex flex-wrap items-start justify-between gap-3 border-b border-white/[0.06] px-4 py-3.5 sm:px-5",
         className,
       )}
       {...props}
@@ -35,7 +35,7 @@ export function CardTitle({
   return (
     <h3
       className={cn(
-        "text-[13px] font-semibold tracking-wide text-slate-100",
+        "text-[13px] font-semibold tracking-tight text-slate-100",
         className,
       )}
       {...props}
@@ -59,7 +59,7 @@ export function CardContent({
   className,
   ...props
 }: HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("p-5", className)} {...props} />;
+  return <div className={cn("p-4 sm:p-5", className)} {...props} />;
 }
 
 export function CardFooter({
@@ -69,7 +69,7 @@ export function CardFooter({
   return (
     <div
       className={cn(
-        "flex items-center justify-between gap-3 border-t border-white/[0.05] px-5 py-3",
+        "flex items-center justify-between gap-3 border-t border-white/[0.06] px-4 py-3 sm:px-5",
         className,
       )}
       {...props}

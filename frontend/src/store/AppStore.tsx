@@ -29,6 +29,8 @@ import {
   assignException as apiAssignException,
   createConfirmation as apiCreateConfirmation,
   createTrade as apiCreateTrade,
+  deleteDocument as apiDeleteDocument,
+  deleteTrade as apiDeleteTrade,
   generateConfirmation as apiGenerateConfirmation,
   getAnalytics,
   getCurrentUser,
@@ -50,6 +52,7 @@ import {
   setUnauthorizedHandler,
   uploadDocument,
   getToken,
+  type ProcessDocumentOptions,
 } from "@/lib/api";
 import { buildNotifications, toAuditEvent } from "@/lib/selectors";
 import {
@@ -93,20 +96,24 @@ interface AppActions {
     password: string;
     full_name: string;
     role: "analyst" | "viewer";
-  }) => Promise<void>;
+  }) => Promise<UserRead>;
   logout: () => void;
   refresh: () => Promise<void>;
   clearError: () => void;
   uploadAndProcessDocument: (
     file: File,
     category?: string,
+    options?: ProcessDocumentOptions,
   ) => Promise<{
     document: DocumentRead;
     extractions: ExtractedTradeRecordRead[];
     match_results: MatchResultRead[];
     exception_ids: string[];
   }>;
-  processDocument: (documentId: string) =>
+  processDocument: (
+    documentId: string,
+    options?: ProcessDocumentOptions,
+  ) =>
     Promise<{
       document: DocumentRead;
       extractions: ExtractedTradeRecordRead[];
@@ -114,6 +121,12 @@ interface AppActions {
       exception_ids: string[];
     }>;
   createTrade: (payload: TradeCreate) => Promise<TradeRead>;
+  deleteDocument: (documentId: string) => Promise<void>;
+  deleteTrade: (
+    tradeId: string,
+    confirmReference: string,
+    reason?: string,
+  ) => Promise<void>;
   manualMatch: (
     extractedRecordId: string,
     internalTradeId?: string | null,
@@ -416,8 +429,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       role: "analyst" | "viewer";
     }) => {
       try {
-        await registerUser(payload);
-        await login(payload.email, payload.password);
+        return await registerUser(payload);
       } catch (error) {
         setBaseState((previous) => ({
           ...previous,
@@ -428,7 +440,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         throw error;
       }
     },
-    [login],
+    [],
   );
 
   const logout = useCallback(() => {
@@ -493,10 +505,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [applyWorkspace]);
 
   const uploadAndProcessDocument = useCallback(
-    async (file: File, category?: string) => {
+    async (file: File, category?: string, options?: ProcessDocumentOptions) => {
       const document = await uploadDocument(file, category);
       try {
-        const result = await apiProcessDocument(document.id);
+        const result = await apiProcessDocument(document.id, options);
         await refresh();
         return result;
       } catch (error) {
@@ -508,8 +520,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   );
 
   const processDocument = useCallback(
-    async (documentId: string) => {
-      const result = await apiProcessDocument(documentId);
+    async (documentId: string, options?: ProcessDocumentOptions) => {
+      const result = await apiProcessDocument(documentId, options);
       await refresh();
       return result;
     },
@@ -521,6 +533,22 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const trade = await apiCreateTrade(payload);
       await refresh();
       return trade;
+    },
+    [refresh],
+  );
+
+  const deleteDocument = useCallback(
+    async (documentId: string) => {
+      await apiDeleteDocument(documentId);
+      await refresh();
+    },
+    [refresh],
+  );
+
+  const deleteTrade = useCallback(
+    async (tradeId: string, confirmReference: string, reason?: string) => {
+      await apiDeleteTrade(tradeId, confirmReference, reason);
+      await refresh();
     },
     [refresh],
   );
@@ -661,6 +689,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       uploadAndProcessDocument,
       processDocument,
       createTrade,
+      deleteDocument,
+      deleteTrade,
       manualMatch,
       assignException,
       approveException,
@@ -681,6 +711,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       uploadAndProcessDocument,
       processDocument,
       createTrade,
+      deleteDocument,
+      deleteTrade,
       manualMatch,
       assignException,
       approveException,

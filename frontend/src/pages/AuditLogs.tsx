@@ -36,16 +36,17 @@ const EVENT_STYLES: Record<
   { variant: "neutral" | "success" | "warning" | "danger" | "accent" | "critical" }
 > = {
   "Document uploaded": { variant: "neutral" },
-  "Extraction completed": { variant: "accent" },
+  "Extraction completed": { variant: "neutral" },
   "Extraction failed": { variant: "danger" },
   "Exception created": { variant: "danger" },
   "Reviewer assigned": { variant: "warning" },
-  "Approval granted": { variant: "accent" },
+  "Approval granted": { variant: "success" },
   "Exception resolved": { variant: "success" },
   "Trade correction applied": { variant: "warning" },
   "Confirmation created": { variant: "neutral" },
   "Confirmation generated": { variant: "success" },
   "Trade created": { variant: "neutral" },
+  "Trade deleted": { variant: "danger" },
   "User registered": { variant: "neutral" },
 };
 
@@ -147,9 +148,9 @@ export function AuditLogsPage() {
               className={cn(
                 "flex h-6 w-6 items-center justify-center rounded-md border",
                 row.original.actorType === "human"
-                  ? "border-accent-500/20 bg-accent-500/[0.06] text-accent-300"
+                  ? "border-white/[0.1] bg-white/[0.04] text-slate-300"
                   : row.original.actorType === "ai"
-                    ? "border-[#a78bfa]/20 bg-[#a78bfa]/[0.06] text-[#a78bfa]"
+                    ? "border-white/[0.1] bg-white/[0.05] text-slate-300"
                     : "border-white/[0.08] bg-white/[0.03] text-slate-400",
               )}
             >
@@ -300,7 +301,7 @@ export function AuditLogsPage() {
             label: "Human actions",
             value: stats.human,
             icon: <UserRound className="h-3.5 w-3.5" />,
-            tone: "text-accent-300",
+            tone: "text-slate-300",
           },
           {
             label: "System events",
@@ -312,12 +313,12 @@ export function AuditLogsPage() {
             label: "AI extraction events",
             value: stats.ai,
             icon: <Bot className="h-3.5 w-3.5" />,
-            tone: "text-[#a78bfa]",
+            tone: "text-slate-300",
           },
         ].map((item) => (
           <div
             key={item.label}
-            className="rounded-lg border border-white/[0.06] bg-ink-900/50 px-4 py-3"
+            className="rounded-lg border border-white/[0.06] bg-ink-900 px-4 py-3"
           >
             <div className="flex items-center justify-between">
               <p className="text-[10px] text-slate-500">{item.label}</p>
@@ -330,7 +331,7 @@ export function AuditLogsPage() {
         ))}
       </div>
 
-      <div className="mb-3 grid grid-cols-1 gap-2.5 rounded-xl border border-white/[0.06] bg-ink-900/50 p-3 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="mb-3 grid grid-cols-1 gap-2.5 rounded-lg border border-white/[0.06] bg-ink-900 p-3 sm:grid-cols-2 lg:grid-cols-5">
         <div className="relative sm:col-span-2 lg:col-span-2">
           <Label htmlFor="audit-search">Search events</Label>
           <Search className="pointer-events-none absolute bottom-2.5 left-3 h-3.5 w-3.5 text-slate-500" />
@@ -402,7 +403,7 @@ export function AuditLogsPage() {
         ) : null}
       </div>
 
-      <div className="overflow-hidden rounded-xl border border-white/[0.06] bg-ink-900/60 shadow-card">
+      <div className="overflow-hidden rounded-lg border border-white/[0.06] bg-ink-900 shadow-card">
         <DataTable
           columns={columns}
           data={filtered}
@@ -415,7 +416,7 @@ export function AuditLogsPage() {
       </div>
 
       <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-white/[0.05] bg-white/[0.015] px-3 py-2.5 text-[10px] text-slate-500">
-        <Lock className="h-3 w-3 text-accent-400/70" />
+        <Lock className="h-3 w-3 text-slate-500" />
         Audit entries are recorded by the backend for uploads, extraction,
         matching, reviewer assignment, approvals, corrections and resolutions.
         Records are retained for regulatory review.
@@ -436,7 +437,7 @@ export function AuditLogsPage() {
         {selected ? (
           <div className="space-y-4">
             <div className="flex items-start gap-3 rounded-lg border border-white/[0.06] bg-white/[0.02] p-3">
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-accent-500/20 bg-accent-500/[0.06] text-accent-300">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-white/[0.1] bg-white/[0.04] text-slate-300">
                 {selected.actorType === "human" ? (
                   <UserRound className="h-4 w-4" />
                 ) : selected.actorType === "ai" ? (

@@ -27,13 +27,12 @@ import {
   toUsd,
 } from "@/lib/utils";
 import { PageHeader } from "@/components/common/PageHeader";
-import { Button, buttonStyles } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { DataTable } from "@/components/ui/data-table";
 import { Input, Label, Select } from "@/components/ui/input";
 import { Dialog } from "@/components/ui/dialog";
 import { Tabs } from "@/components/ui/tabs";
 import { useToast } from "@/components/ui/toast";
-import { Badge } from "@/components/ui/badge";
 import {
   ConfidencePill,
   ConfirmationStatusBadge,
@@ -392,16 +391,6 @@ export function ConfirmationsPage() {
         eyebrow="Confirmation workflow"
         title="Confirmations"
         description="Review reconciled trades, approve matched terms and generate counterparty confirmation advice. Status transitions are explicit and audited."
-        actions={
-          <>
-            <Link to="/trades" className={buttonStyles("secondary", "md")}>
-              <ArrowRight className="h-3.5 w-3.5 rotate-180" /> Trade matching
-            </Link>
-            <Badge variant="accent" className="h-9 px-3">
-              <ShieldCheck className="h-3.5 w-3.5" /> Reviewer controlled
-            </Badge>
-          </>
-        }
       />
 
       <div className="mb-4 grid grid-cols-1 items-stretch gap-3 md:grid-cols-3">
@@ -411,13 +400,13 @@ export function ConfirmationsPage() {
             step.status === "pending_approval"
               ? "border-caution-500/20 bg-caution-500/[0.04] text-caution-400"
               : step.status === "approved"
-                ? "border-accent-500/20 bg-accent-500/[0.04] text-accent-300"
+                ? "border-white/[0.1] bg-white/[0.03] text-slate-300"
                 : "border-positive-500/20 bg-positive-500/[0.04] text-positive-400";
           return (
             <div
               key={step.status}
               className={cn(
-                "relative flex items-center gap-3 rounded-xl border bg-ink-900/60 px-4 py-3.5",
+                "relative flex items-center gap-3 rounded-lg border bg-ink-900 px-4 py-3.5",
                 tone,
               )}
             >
@@ -461,7 +450,7 @@ export function ConfirmationsPage() {
         />
       </div>
 
-      <div className="mb-3 grid grid-cols-1 gap-2.5 rounded-xl border border-white/[0.06] bg-ink-900/50 p-3 sm:grid-cols-2">
+      <div className="mb-3 grid grid-cols-1 gap-2.5 rounded-lg border border-white/[0.06] bg-ink-900 p-3 sm:grid-cols-2">
         <div className="relative">
           <Label htmlFor="confirmation-search">Search</Label>
           <Search className="pointer-events-none absolute bottom-2.5 left-3 h-3.5 w-3.5 text-slate-500" />
@@ -490,7 +479,7 @@ export function ConfirmationsPage() {
         </div>
       </div>
 
-      <div className="overflow-hidden rounded-xl border border-white/[0.06] bg-ink-900/60 shadow-card">
+      <div className="overflow-hidden rounded-lg border border-white/[0.06] bg-ink-900 shadow-card">
         <DataTable
           columns={columns}
           data={filtered}
@@ -509,7 +498,7 @@ export function ConfirmationsPage() {
         </p>
         <Link
           to="/audit"
-          className="inline-flex items-center gap-1 text-accent-300 transition hover:text-accent-200"
+          className="inline-flex items-center gap-1 text-slate-300 transition hover:text-slate-200"
         >
           Review approval history <ArrowRight className="h-3 w-3" />
         </Link>
@@ -650,7 +639,7 @@ export function ConfirmationsPage() {
                 value={approvalNote}
                 onChange={(event) => setApprovalNote(event.target.value)}
                 placeholder="e.g. Terms verified against broker confirmation and order record."
-                className="min-h-20 w-full rounded-lg border border-white/[0.08] bg-ink-950/70 px-3 py-2 text-sm text-slate-100 outline-none placeholder:text-slate-600 focus:border-accent-500/50 focus:ring-2 focus:ring-accent-500/15"
+                className="min-h-20 w-full rounded-lg border border-white/[0.08] bg-ink-950/70 px-3 py-2 text-sm text-slate-100 outline-none placeholder:text-slate-600 focus:border-white/30 focus:ring-2 focus:ring-white/10"
               />
             </div>
             <label className="flex cursor-pointer items-start gap-2.5 rounded-lg border border-caution-500/20 bg-caution-500/[0.04] p-3">
@@ -691,7 +680,7 @@ export function ConfirmationsPage() {
                       entry.status === "generated"
                         ? "border-positive-500/30 bg-positive-500/10 text-positive-400"
                         : entry.status === "approved"
-                          ? "border-accent-500/30 bg-accent-500/10 text-accent-300"
+                          ? "border-white/[0.14] bg-white/[0.08] text-slate-300"
                           : "border-caution-500/30 bg-caution-500/10 text-caution-400",
                     )}
                   >
@@ -740,10 +729,10 @@ function ConfirmationDocument({ confirmation }: { confirmation: ConfirmationView
     confirmation.status === "generated"
       ? "text-positive-600 border-positive-600/40"
       : confirmation.status === "approved"
-        ? "text-cyan-700 border-cyan-700/40"
-        : "text-amber-600 border-amber-600/40";
+        ? "text-slate-700 border-slate-400/60"
+        : "text-caution-600 border-caution-600/40";
   return (
-    <div className="overflow-hidden rounded-lg border border-white/[0.08] bg-[#faf9f5] text-slate-800 shadow-inner">
+    <div className="overflow-hidden rounded-lg border border-white/[0.08] bg-neutral-100 text-slate-800 shadow-inner">
       <div className="flex items-start justify-between border-b border-slate-300/80 px-6 py-5">
         <div>
           <p className="text-[8px] font-semibold uppercase tracking-[0.24em] text-slate-500">

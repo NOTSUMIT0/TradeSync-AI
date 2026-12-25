@@ -1,13 +1,27 @@
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, status
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, joinedload
 
 from app.api.deps import get_current_user, require_reviewer
-from app.core.errors import ConflictError, NotFoundError
-from app.db.models import Counterparty, Trade, User
+from app.core.errors import (
+    ConflictError,
+    NotFoundError,
+    PermissionDeniedError,
+    ValidationError,
+)
+from app.db.models import (
+    AuditEvent,
+    ConfirmationRecord,
+    Counterparty,
+    ExceptionRecord,
+    MatchResult,
+    Trade,
+    User,
+)
 from app.db.session import get_db
+from app.models import APPROVAL_ROLES, UserRole
 from app.schemas.common import PaginatedResponse
 from app.schemas.trades import (
     MatchRequest,
@@ -183,6 +197,121 @@ def create_trade(
     )
     db.commit()
     return trade
+
+
+@router.delete("/{trade_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_trade(
+    trade_id: UUID,
+    confirm_reference: str = Query(min_length=1),
+    reason: str | None = Query(default=None, max_length=500),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_reviewer),
+) -> None:
+    """Delete an incorrectly ingested trade record with audit trail preservation.
+
+    Reviewers can remove pending records. Already processed records (matched,
+    exception or with a confirmation) require an operations manager or admin
+    and the caller must confirm the exact trade reference.
+    """
+    trade = db.scalar(
+        select(Trade)
+        .options(joinedload(Trade.counterparty))
+        .where(Trade.id == trade_id)
+    )
+    if trade is None:
+        raise NotFoundError(f"Trade {trade_id} not found")
+
+    if confirm_reference.strip().lower() != trade.trade_reference.strip().lower():
+        raise ValidationError(
+            "Confirmation reference does not match the trade reference"
+        )
+
+    match_results = list(
+        db.scalars(
+            select(MatchResult).where(MatchResult.internal_trade_id == trade.id)
+        ).all()
+    )
+    confirmations = list(
+        db.scalars(
+            select(ConfirmationRecord).where(ConfirmationRecord.trade_id == trade.id)
+        ).all()
+    )
+    is_processed = (
+        trade.status != "pending" or bool(match_results) or bool(confirmations)
+    )
+    if is_processed and UserRole(current_user.role) not in APPROVAL_ROLES:
+        raise PermissionDeniedError(
+            "Processed trades can only be deleted by an operations manager or "
+            "administrator"
+        )
+
+    match_ids = [match.id for match in match_results]
+    exception_filter = ExceptionRecord.internal_trade_id == trade.id
+    if match_ids:
+        exception_filter = or_(
+            exception_filter, ExceptionRecord.match_result_id.in_(match_ids)
+        )
+    exceptions = list(
+        db.scalars(select(ExceptionRecord).where(exception_filter)).all()
+    )
+
+    # Confirmation references both trade and match result; remove it first so
+    # the match result can be detached safely.
+    for confirmation in confirmations:
+        db.delete(confirmation)
+    db.flush()
+    for exception in exceptions:
+        db.delete(exception)
+    db.flush()
+    # Remove match results linked to the deleted trade so the extracted record
+    # is released back into the unmatched pool.
+    for match_result in match_results:
+        db.delete(match_result)
+    db.flush()
+
+    # Preserve historical audit events but detach the foreign key before the
+    # trade row is removed. The trade ID remains in the event description and
+    # metadata of the new deletion event.
+    for event in db.scalars(
+        select(AuditEvent).where(AuditEvent.trade_id == trade.id)
+    ).all():
+        event.trade_id = None
+
+    trade_reference = trade.trade_reference
+    trade_uuid = str(trade.id)
+    previous_status = trade.status
+    metadata = {
+        "deleted_trade_id": trade_uuid,
+        "trade_reference": trade_reference,
+        "instrument": trade.instrument_name,
+        "counterparty": trade.counterparty.name if trade.counterparty else None,
+        "previous_status": previous_status,
+        "confirmations_deleted": len(confirmations),
+        "match_results_deleted": len(match_results),
+        "exceptions_deleted": len(exceptions),
+    }
+    if reason:
+        metadata["reason"] = reason.strip()
+
+    db.delete(trade)
+    db.flush()
+    record_audit(
+        db,
+        event_type="Trade deleted",
+        entity_type="trade",
+        entity_id=trade_uuid,
+        description=(
+            f"Trade {trade_reference} ({trade_uuid}) deleted by "
+            f"{current_user.full_name}."
+        ),
+        actor=current_user,
+        trade_id=None,
+        trade_reference=trade_reference,
+        previous_status=previous_status,
+        new_status="deleted",
+        metadata=metadata,
+    )
+    db.commit()
 
 
 @router.post("/match", response_model=MatchResultRead)
